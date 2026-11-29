@@ -35,6 +35,7 @@ import panel as pn
 from build_punch import vivid
 import sound_design
 from common import ROOT, block_file, brand_info, config, fail, job_dir, mount, out, read_json, scale_of, size_of, word_hit
+from build_composition import motion_blur_attr  # flou de mouvement du moteur
 
 esc = lambda s: html.escape(str(s), quote=True)
 TYPES = ("bars", "grid", "people", "flip", "line", "pct", "days", "title", "end") + pn.UI_TYPES  # + maquettes d'interface du panneau
@@ -512,7 +513,7 @@ def main():
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="data" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}">
+  <div id="root" data-composition-id="data" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}"{motion_blur_attr(vis)}>
     <div class="grain"></div>
     <div class="rule"></div>
 {chr(10).join(hh)}
@@ -544,6 +545,8 @@ def main():
 </body>
 </html>
 """
+    import motion
+    doc = motion.apply(doc, vis)  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     from build_composition import cli_args
     from common import write_json as _wj

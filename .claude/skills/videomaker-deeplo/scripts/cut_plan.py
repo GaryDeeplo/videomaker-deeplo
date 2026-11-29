@@ -33,6 +33,12 @@ from pathlib import Path
 from common import HESITATIONS, NO_REPEAT, TICS, _norm_word, config, fail, job_dir, out, read_json, write_json
 
 PAUSE_MIN, PAUSE_KEEP, EDGE = 0.6, 0.12, 0.03
+
+
+def keep_after(w):
+    """Blanc gardé après un mot quand on resserre une pause : la ponctuation dit la respiration (point > virgule)."""
+    t = w.rstrip()
+    return 0.24 if t.endswith(("?", "!")) else 0.2 if t.endswith((".", "…", ":")) else 0.1 if t.endswith((",", ";")) else PAUSE_KEEP
 RESTART_GAP = 4.0  # au-delà de 4 s de blanc entre deux îlots, ce n'est plus une reprise mais une nouvelle phrase
 
 
@@ -97,7 +103,7 @@ def fillers(islands, isl_words):
             gap = ws[k + 1]["start"] - ws[k]["end"]
             if gap >= PAUSE_MIN:
                 res.append({"id": len(res), "island": isl["id"], "kind": "pause", "text": f"{ws[k]['w']} … {ws[k + 1]['w']}",
-                            "cut_start": round(ws[k]["end"] + PAUSE_KEEP, 3), "cut_end": round(ws[k + 1]["start"] - PAUSE_KEEP, 3),
+                            "cut_start": round(ws[k]["end"] + keep_after(ws[k]["w"]), 3), "cut_end": round(ws[k + 1]["start"] - PAUSE_KEEP, 3),
                             "remove": True, "reason": f"blanc de {gap:.1f} s dans la phrase"})
     return res
 

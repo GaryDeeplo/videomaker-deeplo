@@ -66,7 +66,7 @@ def dips(times, merge=0.8, before=0.1, after=0.3):
     return res
 
 
-def speech_intervals(voice_file, gap=0.45, min_len=0.12):
+def speech_intervals(voice_file, gap=0.28, min_len=0.12):  # la musique remonte dans les blancs de 0,3 s
     """Intervalles de parole (s, dans le fichier) d'après l'énergie de la voix."""
     a = decode(voice_file, 16000, 1)
     if not len(a):
@@ -122,7 +122,7 @@ def envelope(n, speech, sfx, voice_db, sfx_db, attack=0.12, release=0.5, sfx_rel
     return 10 ** (g / 20)
 
 
-def apply(job, html_text, voice_db=-10.0, sfx_db=-2.5):
+def apply(job, html_text, voice_db=-6.5, sfx_db=-2.5):
     """-> (html modifié, rapport). Écrit assets/<slug>_music_mix.wav."""
     mt = re.search(r'<audio\b[^>]*\bid="music"[^>]*>', html_text)
     if not mt:
@@ -178,7 +178,7 @@ def auto(job, html_text):
     if mu.get("duck") is False:
         return html_text, None
     try:
-        return apply(job, html_text, float(mu.get("duckDb", -10)), float(mu.get("sfxDuckDb", -2.5)))
+        return apply(job, html_text, float(mu.get("duckDb", -6.5)), float(mu.get("sfxDuckDb", -2.5)))
     except Exception as e:  # noqa: BLE001  (le mixage ne doit jamais bloquer un montage)
         return html_text, {"erreur": str(e)[:200]}
 
@@ -186,7 +186,7 @@ def auto(job, html_text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("job")
-    ap.add_argument("--voix", type=float, default=-10.0, help="baisse sous la parole (dB)")
+    ap.add_argument("--voix", type=float, default=-6.5, help="baisse sous la parole (dB)")
     ap.add_argument("--bruitages", type=float, default=-2.5, help="baisse sous un bruitage marquant (dB)")
     ap.add_argument("--off", action="store_true", help="revenir à la musique sans baisse ajoutée")
     a = ap.parse_args()

@@ -140,8 +140,10 @@ def catalogue(job, cfg, words, dur, W, H, T0, accent, title_stack, family):
         if j + 1 < len(items):
             js.append(f'  tl.set("#ci{k}", {{ color: "rgba(255,255,255,.86)", fontWeight: 600 }}, {b});')
         rep.append({"nom": it.get("nom"), "a": a, "duree": d, "demo": rel or "carte au nom"})
-    js.insert(0, f'  tl.fromTo("#cat .ct-t, #cat .ct-s, #cat .ct-p", {{ opacity: 0, y: 24 }}, {{ opacity: 1, y: 0, duration: 0.35, stagger: 0.06, '
-                 f'ease: "power3.out", immediateRender: false }}, {c0});')
+    js.insert(0, f'  tl.fromTo("#cat .ct-s, #cat .ct-p", {{ opacity: 0, y: 24 }}, {{ opacity: 1, y: 0, duration: 0.35, stagger: 0.06, '
+                 f'ease: "power3.out", immediateRender: false }}, {round(c0 + 0.15, 3)});')
+    js.insert(0, f'  tl.fromTo("#cat .ct-l", {{ yPercent: 105, clipPath: "inset(-20% -5% 105% -5%)" }}, {{ yPercent: 0, '
+                 f'clipPath: "inset(-20% -5% -15% -5%)", duration: 0.6, stagger: 0.08, ease: "power4.out", immediateRender: false }}, {c0});')  # titre révélé par masque
     if cfg.get("decaler", True):  # la personne glisse à gauche pour laisser la place au sommaire et au téléphone
         js.append(f'  tl.set("#fxv", {{ scale: 1.14, x: {-round(W * 0.065)} }}, {c0});')
         js.append(f'  tl.to("#fxv", {{ scale: 1, x: 0, duration: 0.4, ease: "power2.inOut" }}, {c1});')
@@ -297,6 +299,7 @@ def effets(job, cfg, words, segments, dur, W, H, T0, cut, src, focusX, accent, a
             r = round(W * 0.04)
             mask = _svg_mask(W, H, fx0, fy0, fx0 + fw, fy1, r)
             ic = round(W * 0.05)
+            handle = f'<div class="fxh" style="font-size:{round(ic * 0.5)}px">@{esc(e["compte"])}</div>' if e.get("compte") else ""  # jamais de faux @
             icons = "".join(f'<i style="top:{n * round(ic * 1.6)}px">{g}</i>' for n, g in enumerate(("♥", "💬", "➤")))
             out_html.append(f'        <video class="clip fxbg" id="fxg{i}" src="assets/{esc(cut)}" data-start="{st}" data-duration="{d}" data-media-start="{t0}" '
                             f'data-track-index="{TR + 2}" muted playsinline></video>')
@@ -307,7 +310,7 @@ def effets(job, cfg, words, segments, dur, W, H, T0, cut, src, focusX, accent, a
             out_html.append(vid)
             out_html.append(f'        <div class="clip fxo" id="fxu{i}" data-start="{st}" data-duration="{d}" data-track-index="{TR + 6}" data-layout-ignore>'
                             f'<div style="position:absolute;left:{fx0}px;top:{fy0}px;width:{fw}px;height:{fy1 - fy0}px">'
-                            f'<div class="fxi" style="font-size:{ic}px">{icons}</div><div class="fxh" style="font-size:{round(ic * 0.5)}px">@{esc(e.get("compte", "toncompte"))}</div></div></div>')
+                            f'<div class="fxi" style="font-size:{ic}px">{icons}</div>{handle}</div></div>')
             js.append(f'  tl.set("#fxv, #fxw{i}", {{ transformOrigin: "{org}" }}, {t0});')
             js.append(f'  tl.fromTo("#fxv, #fxw{i}", {{ scale: 1 }}, {{ scale: {k}, duration: 0.4, ease: "power3.out", immediateRender: false }}, {t0});')
             js.append(f'  tl.to("#fxb{i}", {{ opacity: 1, duration: 0.3, ease: "power2.out" }}, {round(t0 + 0.1, 3)});')

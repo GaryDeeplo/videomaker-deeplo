@@ -37,3 +37,8 @@ s'en passer.
 - Musique : piste tirée par job (jamais les 2 dernières posées ailleurs, sounds/music/recent.json), départ au premier passage énergique (--start pour forcer), boucle en fondu enchaîné, niveau mesuré (-20 LUFS). Ducking : -10 dB sous la voix, -2,5 dB sous les seuls bruitages marquants.
 - Voix (TTS, enregistrement et rush) : coupe-bas 80 Hz, EQ (-2 dB à 220 Hz, +2,5 dB à 3,2 kHz), de-esser, compresseur 3:1, loudnorm 2 passes linéaire (voice.voice_chain / render_voice) ; --denoise = débruitage doux (afftdn).
 - Master (finalize.py) : glue légère + limiteur suréchantillonné, -14 LUFS, crête ≤ -1 dBTP, plage ≤ 9 LU ; « mode linéaire » attendu, « dynamique » = plage > 9 LU resserrée.
+
+## Fin musicale
+`add_music.py` cale la piste à rebours : sa dernière note tombe sur la fin de la vidéo quand la fenêtre garde assez de
+corps (`fin_musicale: true` dans `work/<slug>_music.json`) ; sinon départ au passage énergique et fondu exponentiel
+jusqu'au silence. `--start` impose le départ.

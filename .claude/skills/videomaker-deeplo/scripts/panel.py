@@ -803,9 +803,9 @@ def card_motion(sid, k, s0, t1, d, last, W, glass, side=None):
         js.append(f'  tl.fromTo("{sel}", {{ scale: 0.84, y: {round(60 * u)} }}, {{ scale: 1, y: 0, duration: 0.55, ease: "back.out(1.6)", immediateRender: false }}, {s0});')
         out_ = '{ scale: 0.9, yPercent: -110, duration: 0.3, ease: "power2.in" }'
     else:
-        js.append(f'  tl.fromTo("{sel}", {{ scale: 0.86, filter: "blur(12px)" }}, {{ scale: 1, filter: "blur(0px)", duration: 0.5, ease: "back.out(1.7)", '
-                  f'immediateRender: false, clearProps: "filter" }}, {s0});')
-        out_ = '{ scale: 1.08, filter: "blur(10px)", duration: 0.25, ease: "power2.in", clearProps: "filter" }'
+        js.append(f'  tl.fromTo("{sel}", {{ scale: 0.92, y: {round(48 * u)} }}, {{ scale: 1, y: 0, duration: 0.5, ease: "expo.out", '
+                  f'immediateRender: false }}, {s0});')  # montée nette, sans flou-fondu (le flou de mouvement du moteur suffit)
+        out_ = '{ yPercent: -12, opacity: 0, duration: 0.22, ease: "power2.in" }'
     if d > 2.0:  # dérive au repos
         js.append(f'  tl.fromTo("{sel}", {{ y: 0, rotation: 0 }}, {{ y: -{round(14 * u)}, rotation: {0.8 * dr}, duration: {round(d - 0.9, 3)}, '
                   f'ease: "sine.inOut", immediateRender: false }}, {round(s0 + 0.55, 3)});')
@@ -912,8 +912,10 @@ def nodes(job, beats, words, dur, T0, W, ph, vis, theme="dark", origin=(0, 0)):
                 bj.append(f'  tl.fromTo("#{sid} .bigico", {{ opacity: 0, scale: 0.3, rotation: -25 }}, {{ opacity: 1, scale: 1, rotation: 0, '
                           f'duration: 0.65, ease: "back.out(2.4)", immediateRender: false }}, {s0 + 0.45});')
                 bj.append(f'  tl.to("#{sid} .bigico", {{ y: -{round(14*u)}, duration: 1.2, ease: "sine.inOut", yoyo: true, repeat: {max(0, int((d - 1.2) // 1.2))} }}, {s0 + 1.1});')
-            bj.append(f'  tl.fromTo("#{sid} .ttl .w", {{ opacity: 0, y: 34, filter: "blur(10px)" }}, {{ opacity: 1, y: 0, filter: "blur(0px)", '
-                      f'duration: 0.42, stagger: 0.11, ease: "power3.out", immediateRender: false }}, {s0 + 0.08});')
+            # révélation masquée : chaque mot monte de sous sa propre ligne (le masque suit la montée), sans flou-fondu
+            bj.append(f'  tl.fromTo("#{sid} .ttl .w", {{ opacity: 1, yPercent: 105, clipPath: "inset(-25% -8% 105% -8%)" }}, '
+                      f'{{ opacity: 1, yPercent: 0, clipPath: "inset(-25% -8% -14% -8%)", duration: 0.62, stagger: {{ each: 0.07, ease: "power1.in" }}, '
+                      f'ease: "power4.out", immediateRender: false }}, {s0 + 0.08});')
             bj.append(f'  tl.fromTo("#{sid} .ttl .it", {{ scale: 1.25, rotation: -5 }}, {{ scale: 1, rotation: 0, duration: 0.6, '
                       f'ease: "back.out(2.4)", immediateRender: false }}, {s0 + 0.2});')
             if b.get("mark"):

@@ -77,3 +77,13 @@ meilleure prise de chaque phrase se choisit tous clips confondus.
 - HDR : PQ / Dolby Vision tone-mappés (hable) ; HLG (iPhone) seulement converti (primaires, matrice), jamais tone-mappé
   (la peau virerait à l'orange). Rush de téléphone : image de contrôle original | importé dans work/<slug>_controle.jpg.
 - Noms propres : `noms.txt` (un par ligne) dans le job, son inbox ou brands/<marque>/ ; lus par transcribe.py en amorçage.
+
+## Raccords et jump cuts (automatiques)
+- `build_cut.py` : bords de coupe collés à un mot recalés sur le creux de la voix (jamais dans un mot voisin), fondus
+  enchaînés de 40 ms entre les morceaux, fond de pièce (la seconde la plus calme du rush) à -6 dB sous la voix : plus
+  de silence numérique aux coupes. Voix ramenée vers -23 LUFS avant le compresseur.
+- `cut_plan.py` : une pause resserrée garde un blanc selon la ponctuation (0,1 s après une virgule, 0,2 s après un
+  point, 0,24 s après ? ou !).
+- `build_composition.py` : à chaque coupe, le cadrage alterne plan / plan resserré (×1,07, léger décalage), sauf pendant
+  un effet, un catalogue, un titre derrière ou les mots dynamiques ; `"camera": {"jumpCuts": false}` pour s'en passer
+  (coupé d'office sur une petite source agrandie, sauf `true`).

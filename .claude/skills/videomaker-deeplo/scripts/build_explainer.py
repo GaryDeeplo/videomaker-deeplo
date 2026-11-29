@@ -21,6 +21,7 @@ import panel as pn
 from build_composition import caption_spans
 import sound_design
 from common import ROOT, block_file, brand_info, config, fail, job_dir, mount, out, read_json, scale_of, size_of
+from build_composition import motion_blur_attr  # flou de mouvement du moteur
 
 esc = lambda s: html.escape(str(s), quote=True)
 
@@ -167,7 +168,7 @@ def main():
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="explainer" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}">
+  <div id="root" data-composition-id="explainer" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}"{motion_blur_attr(vis)}>
     <div class="bgpat"></div>
     <div class="sheet">{chrome}<div class="stage">
 {panel_html}
@@ -198,6 +199,8 @@ def main():
 </body>
 </html>
 """
+    import motion
+    doc = motion.apply(doc, vis)  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     from build_composition import cli_args
     from common import write_json as _wj

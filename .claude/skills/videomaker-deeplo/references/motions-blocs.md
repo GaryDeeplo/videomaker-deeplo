@@ -94,3 +94,11 @@ HyperFrames), chacun avec aperçu vidéo, « quand l'utiliser » et extrait d'ut
 - `motion-design` (LottieFiles), `motion-director`, `web-motion-auditor` : principes de timing, de courbes et de
   contrôle qualité. Le « Creator MCP » LottieFiles proposé par `motion-design` n'est pas branché (service en ligne :
   accord requis).
+
+## Système d'animation de la marque (automatique)
+`motion.py`, appliqué par tous les monteurs : un seul jeu de courbes par vidéo selon `visual.motionStyle` de la charte
+(`punchy` : arrivées vives et ressort avec dépassement ; `doux` : arrivées longues, ressort presque sans dépassement).
+Les courbes génériques (power, expo, back, bounce) des blocs posés dans la page deviennent `d.out`, `d.inOut`, `d.in`,
+`d.pop` ; les dérives (none, sine) restent. `"visual": {"motionSystem": false}` garde les courbes d'origine.
+Flou de mouvement du moteur sur les graphismes (`visual.motionBlur`, vrai par défaut ; la vidéo filmée en est exclue).
+Titres des temps forts et du catalogue : chaque mot monte de sous sa ligne, derrière un masque (pas de flou-fondu).

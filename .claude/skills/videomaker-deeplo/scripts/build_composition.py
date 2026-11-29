@@ -32,11 +32,16 @@ from common import (REAL_SFX_INDEX, ROOT, SOUNDS, add_credit, block_file, brand_
 S_MIN, S_MAX = 1.0, 1.13
 PUNCH_JUMP, PUNCH_SETTLE, PUNCH_DUR = 0.075, 0.055, 3.0
 DRIFT_SPREAD, DRIFT_TARGET = 0.03, 10.0
-SHADOW = "0 2px 5px rgba(0,0,0,0.9), 0 6px 18px rgba(0,0,0,0.75), 0 14px 40px rgba(0,0,0,0.55)"
+SHADOW = "0 0.03em 0.06em rgba(0,0,0,.55), 0 0.05em 0.28em rgba(0,0,0,.42)"  # ombre courte et propre (pas de halo gris)
 
 
 def esc(s):
     return html.escape(s, quote=True)
+
+
+def motion_blur_attr(vis):
+    """Flou de mouvement du moteur (obturateur 180°) sur les graphismes qui bougent vite : visual.motionBlur (vrai par défaut)."""
+    return ' data-motion-blur="on" data-motion-blur-shutter="180"' if vis.get("motionBlur", True) else ""
 
 
 def clamp(v):
@@ -59,15 +64,15 @@ def build_cam(dur, punches):
             cur, t0, span = b, t0 + pd, span - pd
             if span <= 0.05:
                 continue
-        n = max(1, round(span / DRIFT_TARGET))
-        seg = span / n
-        for k in range(n):
-            nxt = clamp(cur + (DRIFT_SPREAD if up else -DRIFT_SPREAD))
-            if nxt == clamp(cur):
-                up = not up
-                nxt = clamp(cur + (DRIFT_SPREAD if up else -DRIFT_SPREAD))
-            cam.append([round(t0 + k * seg, 3), clamp(cur), nxt, round(seg, 3), "power1.inOut"])
-            cur, up = nxt, not up
+        # une seule dérive par plan, à vitesse constante (≈ 0,3 %/s) : jamais d'arrêt au milieu d'un plan (la caméra
+        # qui « respire » par à-coups trahit l'automatique) ; le sens change derrière un punch, qui cache le retour
+        amt = min(DRIFT_SPREAD, 0.003 * span)
+        nxt = clamp(cur + (amt if up else -amt))
+        if nxt == clamp(cur):
+            up = not up
+            nxt = clamp(cur + (amt if up else -amt))
+        cam.append([round(t0, 3), clamp(cur), nxt, round(span, 3), "none"])
+        cur, up = nxt, not up
     return cam
 
 
@@ -232,7 +237,7 @@ def join_numbers(words):
     out = []
     for w in words:
         if out and re.fullmatch(r"\d{3}[.,!?…]*", w["w"]) and re.search(r"\d$", out[-1]["w"]):
-            out[-1] = {**out[-1], "w": out[-1]["w"] + " " + w["w"], "end": w["end"]}
+            out[-1] = {**out[-1], "w": out[-1]["w"] + " " + w["w"], "end": w["end"]}  # espace fine insécable
         else:
             out.append(dict(w))
     return out
@@ -270,6 +275,13 @@ def glue_flags(words, skip=()):
     return g
 
 
+def weak_word(w):
+    """Mot-outil (« de », « on », « la », « c'est ») : jamais seul en géant ni surligné ; un nombre n'en est jamais un."""
+    from build_text import WEAK
+    raw = w.lower().strip(".,;:!?…\"«»")
+    return not re.search(r"\d", raw) and (raw in WEAK or raw.replace("’", "'") in WEAK)
+
+
 def caption_spans(words, style, use_emoji, st, last_emo, syl=(), fit=None):
     """HTML des mots d'un groupe selon le style (+ emoji collé à son mot). -> (html, instant de l'emoji ou None, last_emo)
     syl : mots (minuscules, sans ponctuation) affichés en escalier de syllabes par le style « geant » (IN- / CRO- / YABLE).
@@ -280,14 +292,25 @@ def caption_spans(words, style, use_emoji, st, last_emo, syl=(), fit=None):
 
         def big_of(w):
             core = re.sub(r"[^\w'-]", "", w["w"].lower())
-            if core in syl:
+            if core in syl and not re.search(r"['’-]", w["w"]):
                 sy = syllabes(re.sub(r"[^\w'-]", "", w["w"]))
                 lines = "".join(f'<i>{esc(x.upper())}{"-" if k + 1 < len(sy) else ""}</i>' for k, x in enumerate(sy))
                 return f'<span class="b sy" style="--n:{len(sy)}">{lines}</span>'
             return f'<span class="b">{esc(w["w"])}</span>'
-        big = "".join(big_of(w) for w in words)
-        if fit is not None:
-            fit.append(max((w["w"] for w in words), key=len))
+        bigs, texts, j = [], [], 0
+        while j < len(words):  # mot-outil (« de », « on », « la ») jamais seul en géant : affiché avec le mot qui suit
+            if weak_word(words[j]["w"]) and j + 1 < len(words) and not re.search(r"[,.;:!?]$", words[j]["w"]):
+                bigs.append(f'<span class="b">{esc(words[j]["w"])}{NBSP}{esc(words[j + 1]["w"])}</span>')
+                bigs.append('<span class="b" data-same="1"></span>')
+                texts.append(words[j]["w"] + NBSP + words[j + 1]["w"])
+                j += 2
+            else:
+                bigs.append(big_of(words[j]))
+                texts.append(words[j]["w"])
+                j += 1
+        big = "".join(bigs)
+        if fit is not None:  # le plus long géant (une paire « qui permettent » compte en entier)
+            fit.append(max(texts, key=len))
         return f'<span class="gs">{small}</span><span class="gb">{big}</span>', None, last_emo
     keyw = key_word(words) if style in ("duo", "seam", "bulle", "souligne") else set()
     if style == "editorial" and words:  # un mot fort par groupe, toujours : chiffre > mot fort > mot plein le plus long
@@ -398,14 +421,16 @@ def cli_args(ap, a, skip=("job", "slug", "size", "lang")):
     return res
 
 
-def fit_settings(style, family, W, cap_size, split=False):
+def fit_settings(style, family, W, cap_size, split=False, width_px=None):
     """Réglages de mesure de la taille des sous-titres (police, graisse, majuscules, marges des mots en em, lignes)."""
     upper = style not in ("minimal", "geant", "editorial", "souligne", "bulle") and (not split or style == "mono")
     weight = {"minimal": 700, "souligne": 700, "editorial": 400, "bulle": 800, "mono": 500}.get(style, 800 if split else 900)
     fam = "'IBM Plex Mono', monospace" if style == "mono" else f"'{family}', 'Inter', sans-serif"
-    ls = {"geant": -0.035, "editorial": -0.005, "mono": 0, "souligne": -0.005, "minimal": 0}.get(style, -0.01)
+    ls = {"geant": -0.035, "editorial": -0.005, "mono": 0, "souligne": -0.005, "minimal": 0}.get(style, 0.012 if upper else -0.01)
     pad = {"impact": 0.54, "mono": 0.7, "geant": 0}.get(style, 0.14)  # marges (et boîtes) des mots
     width = W * (0.86 if style == "geant" else 0.84 * (0.8 if style == "bulle" else 1))
+    if width_px and style not in ("geant", "bulle"):
+        width = width_px
     load = [f"{weight} 50px '{family}'"] + (["italic 700 50px 'Bodoni Moda'"] if style == "editorial" else []) \
         + (["500 50px 'IBM Plex Mono'"] if style == "mono" else [])
     return {"upper": upper, "weight": weight, "family": fam, "ls": ls, "pad": pad, "width": round(width),
@@ -470,7 +495,7 @@ def caption_css(style, accent, shadow=SHADOW):
     if style == "impact":
         css += f"""
   .cap .in {{ -webkit-text-stroke: 0.09em #000; paint-order: stroke fill; text-shadow: 0 0.07em 0 #000, {shadow}; }}
-  .cap .w {{ margin: 0 0.2em; }}  /* le mot dit grossit de 8 % : de la place pour ne pas toucher ses voisins */"""
+  .cap .w {{ margin: 0 0.07em; }}"""
     if style == "geant":  # mot géant en casse normale, petits mots déjà dits au-dessus (tutos tech TikTok)
         css += """
   .cap .in { text-transform: none; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
@@ -518,19 +543,28 @@ def caption_css(style, accent, shadow=SHADOW):
     return css
 
 
+NEXT_FULL = """
+  function nextFull(ws, i) { for (var j = i + 1; j < ws.length; j++) if (!ws[j][2]) return j; return -1; }"""  # prochain mot plein
+
+
 def caption_js(style):
-    """Animation d'un groupe de sous-titres selon le style."""
+    """Animation d'un groupe de sous-titres selon le style (ws : [début, fin, mot-outil 0|1] par mot)."""
+    return NEXT_FULL + _caption_js(style)
+
+
+def _caption_js(style):
     if style == "boite":  # le mot dit passe dans une boîte de la couleur d'accent (style CapCut)
         return """
   function cap(id, st, en, ws) {
     const g = "#" + id, spans = document.querySelectorAll(g + " .w");
     tl.fromTo(g + " .in", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.14, ease: "power2.out", immediateRender: false }, st);
     ws.forEach(function (t, i) {
-      const bx = spans[i].querySelector(".bx"), on = Math.max(st, t[0] - 0.03);
-      const off = Math.max(on + 0.1, i + 1 < ws.length ? ws[i + 1][0] - 0.03 : en - 0.1);
+      if (t[2]) return;  // mot-outil (« de », « on ») : la boîte reste sur le dernier mot plein
+      const nx = nextFull(ws, i), bx = spans[i].querySelector(".bx"), on = Math.max(st, t[0] - 0.03);
+      const off = Math.max(on + 0.1, nx >= 0 ? ws[nx][0] - 0.03 : en - 0.1);
       tl.fromTo(bx, { opacity: 0, scaleX: 0.6 }, { opacity: 1, scaleX: 1, duration: 0.1, ease: "power2.out", immediateRender: false }, on);
       tl.to(spans[i], { color: BOXINK, duration: 0.06 }, on);
-      if (i + 1 < ws.length) {
+      if (nx >= 0) {
         tl.to(bx, { opacity: 0, duration: 0.06 }, off);
         tl.to(spans[i], { color: INK, duration: 0.06 }, off);
       }
@@ -543,10 +577,11 @@ def caption_js(style):
   function cap(id, st, en, ws) {
     const g = "#" + id, spans = document.querySelectorAll(g + " .w");
     tl.fromTo(g + " .in", { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.18, ease: "back.out(2.2)", immediateRender: false }, st);
-    ws.forEach(function (t, i) {
-      const on = Math.max(st, t[0] - 0.02);
-      tl.to(spans[i], { color: ACCENT, scale: 1.08, duration: 0.07, ease: "power2.out" }, on);
-      if (i + 1 < ws.length) tl.to(spans[i], { color: INK, scale: 1, duration: 0.07, ease: "power2.in" }, Math.max(on + 0.08, ws[i + 1][0] - 0.02));
+    ws.forEach(function (t, i) {  // le mot dit change de couleur sans grossir (un agrandissement mange les espaces)
+      if (t[2]) return;  // mot-outil : la couleur reste sur le dernier mot plein
+      const on = Math.max(st, t[0] - 0.02), nx = nextFull(ws, i);
+      tl.to(spans[i], { color: ACCENT, duration: 0.07, ease: "power2.out" }, on);
+      if (nx >= 0) tl.to(spans[i], { color: INK, duration: 0.07, ease: "power2.in" }, Math.max(on + 0.08, ws[nx][0] - 0.02));
     });
     tl.to(g + " .in", { opacity: 0, scale: 0.94, duration: 0.1, ease: "power2.in" }, en - 0.1);
     tl.set(g + " .in", { opacity: 0 }, en);
@@ -558,8 +593,13 @@ def caption_js(style):
     tl.set(g + " .in", { opacity: 1 }, st);
     ws.forEach(function (t, i) {
       const on = i ? Math.max(st, t[0] - 0.02) : st;
-      tl.fromTo(bs[i], { opacity: 0, scale: 1.12, filter: "blur(6px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.12, ease: "power3.out", immediateRender: false }, on);
-      if (i) { tl.set(bs[i - 1], { opacity: 0 }, on); tl.to(ss[i - 1], { opacity: 1, duration: 0.1 }, on); }
+      if (bs[i].dataset.same) return;  // 2e mot d'une paire « de la » : le géant ne change pas
+      const pv = i && bs[i - 1].dataset.same ? i - 2 : i - 1;
+      tl.fromTo(bs[i], { opacity: 0, scale: 1.08 }, { opacity: 1, scale: 1, duration: 0.14, ease: "expo.out", immediateRender: false }, on);
+      if (i) {  // le géant précédent passe dans la ligne des petits mots (les deux mots d'une paire)
+        tl.set(bs[pv], { opacity: 0 }, on);
+        tl.to(pv < i - 1 ? [ss[i - 2], ss[i - 1]] : ss[i - 1], { opacity: 1, duration: 0.1 }, on);
+      }
       const ls = bs[i].querySelectorAll("i");  // mot en escalier : une syllabe après l'autre, sur la durée du mot
       if (ls.length) {  // seul à l'écran : les petits mots s'effacent le temps de l'escalier
         tl.to(g + " .gs", { opacity: 0, duration: 0.06 }, on);
@@ -580,10 +620,10 @@ def caption_js(style):
     tl.set(g + " .in", { opacity: 1, filter: "blur(0px)" }, st);
     ws.forEach(function (t, i) {
       const on = i ? Math.max(st, t[0] - 0.03) : st, k = spans[i].classList.contains("k");
-      tl.fromTo(spans[i], k ? { opacity: 0, scale: 1.25, filter: "blur(10px)" } : { opacity: 0, y: 14, filter: "blur(6px)" },
-        { opacity: 1, scale: 1, y: 0, filter: "blur(0px)", duration: k ? 0.35 : 0.2, ease: k ? "power3.out" : "power2.out", immediateRender: false }, on);
+      tl.fromTo(spans[i], k ? { opacity: 0, scale: 1.12, y: 10 } : { opacity: 0, y: 16 },
+        { opacity: 1, scale: 1, y: 0, duration: k ? 0.42 : 0.24, ease: "expo.out", immediateRender: false }, on);
     });
-    tl.to(g + " .in", { opacity: 0, filter: "blur(8px)", duration: 0.15, ease: "power2.in" }, en - 0.15);
+    tl.to(g + " .in", { opacity: 0, y: -10, duration: 0.15, ease: "power2.in" }, en - 0.15);
     tl.set(g + " .in", { opacity: 0 }, en);
   }"""
     if style == "karaoke":
@@ -592,8 +632,8 @@ def caption_js(style):
     const g = "#" + id, spans = document.querySelectorAll(g + " .w");
     tl.fromTo(g + " .in", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.14, ease: "power2.out", immediateRender: false }, st);
     ws.forEach(function (t, i) {
-      tl.to(spans[i], { color: ACCENT, scale: 1.08, duration: 0.08, ease: "power2.out" }, t[0]);
-      tl.to(spans[i], { color: INK, scale: 1, duration: 0.12, ease: "power2.in" }, Math.max(t[0] + 0.08, t[1]));
+      tl.to(spans[i], { color: ACCENT, duration: 0.08, ease: "power2.out" }, t[0]);
+      tl.to(spans[i], { color: INK, duration: 0.12, ease: "power2.in" }, Math.max(t[0] + 0.08, t[1]));
     });
     tl.to(g + " .in", { opacity: 0, duration: 0.1, ease: "power2.in" }, en - 0.1);
     tl.set(g + " .in", { opacity: 0 }, en);
@@ -604,10 +644,11 @@ def caption_js(style):
     const g = "#" + id, spans = document.querySelectorAll(g + " .w");
     tl.set(g + " .in", { opacity: 1 }, st);
     ws.forEach(function (t, i) {
-      const on = Math.max(st, t[0] - 0.03);
+      const on = Math.max(st, t[0] - 0.03), nx = nextFull(ws, i);
       tl.fromTo(spans[i], { opacity: 0 }, { opacity: 1, duration: 0.04, immediateRender: false }, on);
+      if (t[2]) return;  // mot-outil : pas de surlignage
       tl.fromTo(spans[i], { backgroundColor: "#111111", color: "#ffffff" }, { backgroundColor: ACCENT, color: BOXINK, duration: 0.05, immediateRender: false }, on);
-      if (i + 1 < ws.length) tl.to(spans[i], { backgroundColor: "#111111", color: "#ffffff", duration: 0.05 }, Math.max(on + 0.06, ws[i + 1][0] - 0.03));
+      if (nx >= 0) tl.to(spans[i], { backgroundColor: "#111111", color: "#ffffff", duration: 0.05 }, Math.max(on + 0.06, ws[nx][0] - 0.03));
     });
     tl.to(g + " .in", { opacity: 0, duration: 0.08 }, en - 0.08);
     tl.set(g + " .in", { opacity: 0 }, en);
@@ -645,8 +686,8 @@ def caption_js(style):
   function cap(id, st, en, ws) {
     const g = "#" + id, spans = document.querySelectorAll(g + " .w");
     ws.forEach(function (t, i) {
-      tl.fromTo(spans[i], { opacity: 0, scale: 0.6, y: 18 },
-        { opacity: 1, scale: 1, y: 0, duration: 0.22, ease: "back.out(2.6)", immediateRender: false }, Math.max(st, t[0] - 0.06));
+      tl.fromTo(spans[i], { opacity: 0, scale: 0.92, y: 12 },
+        { opacity: 1, scale: 1, y: 0, duration: 0.2, ease: "back.out(1.3)", immediateRender: false }, Math.max(st, t[0] - 0.06));
     });
     tl.to(g + " .in", { opacity: 0, scale: 0.94, duration: 0.1, ease: "power2.in" }, en - 0.1);
     tl.set(g + " .in", { opacity: 0 }, en);
@@ -754,6 +795,12 @@ def main():
         import effets as fx
         cat_win = fx.catalogue_window(read_json(cat_f), cap_words, dur)
 
+    hk0 = dict(c.get("hook") or {})  # accroche animée par-dessus le début : les sous-titres attendent qu'elle parte
+    anim_end = (float(hk0.get("dur", 3.0)) - 0.3) if ((a.accroche or hk0.get("style")) and not hk0.get("avant")) else 0.0
+
+    # sous-titres : 8 % à gauche ; à droite, la colonne des boutons des applis (j'aime, commentaires) est évitée en vertical
+    cap_l = W * 0.08
+    cap_r = max(W * 0.08, W * 0.125) if (H > W and not split) else W * 0.08
     nodes, tw = [], []
     cap_blocks, calques = [], []  # groupes de sous-titres à placer ; calques posés (work/<slug>_calques.json)
     overlays = sorted((o for o in t["overlays"] if o.get("keep") and o["start"] < dur), key=lambda o: o["start"])
@@ -766,7 +813,8 @@ def main():
             st = round(max(0.1, g["words"][0]["start"] - 0.05), 3)
             nxt = caps[i + 1]["words"][0]["start"] - 0.05 if i + 1 < len(caps) else dur
             en = round(min(dur, max(g["end"] + 0.25, st + 0.4), nxt if split else max(nxt, g["end"])), 3)  # écran partagé : une ligne, jamais deux groupes à la fois
-            if en - st <= 0.1 or (cat_win and st < cat_win[1] and en > cat_win[0]):
+            st = round(max(st, anim_end), 3)
+            if en - st <= 0.3 or (cat_win and st < cat_win[1] and en > cat_win[0]):
                 continue
             gid = f"cap-{g['id']}"
             words = join_numbers(g["words"])
@@ -776,16 +824,16 @@ def main():
             fit_text = text + (" MM" if emo is not None else "")  # place de l'emoji dans le calcul de taille (estimation)
             fs_ = ""
             if style == "geant":  # un mot à la fois : c'est le plus long qui doit tenir (réduit s'il dépasse)
-                fit_text = max((w["w"] for w in words), key=len)
+                fit_text = fl[0] if fl else max((w["w"] for w in words), key=len)
                 k_ = W * 0.86 / max(1.0, len(fit_text) * 0.56 * cap_size)
                 fs_ = f' style="font-size:{round(cap_size * k_)}px"' if k_ < 1 else ""
             nodes.append(f'      <div class="clip cap" id="{gid}" data-start="{st}" data-duration="{round(en - st, 3)}" '
                          f'data-track-index="4"><div class="in" data-fit="{esc(fl[0])}"{fs_}>{spans}</div></div>')
-            bx = text_box(fit_text, cap_size, W * 0.08, W * 0.84, 0, 1.08, max_lines=2, pad=0.3 if style == "bulle" else 0)
+            bx = text_box(fit_text, cap_size, cap_l, W - cap_l - cap_r, 0, 1.08, max_lines=2, pad=0.3 if style == "bulle" else 0)
             if style == "editorial":  # mot fort sur sa propre ligne, 1,9 fois plus grand : bloc plus haut
                 bx = (bx[0], bx[1], bx[2], bx[1] + round((bx[3] - bx[1]) * 1.9))
             cap_blocks.append({"id": gid, "t0": st, "t1": en, "h": bx[3], "x0": bx[0], "x1": bx[2]})
-            times = [[round(max(st, w["start"]), 3), round(w["end"], 3)] for w in words]
+            times = [[round(max(st, w["start"]), 3), round(w["end"], 3), 1 if weak_word(w["w"]) else 0] for w in words]
             tw.append(f'  cap("{gid}", {st}, {en}, {json.dumps(times)});')
             if emo is not None:
                 tw.append(emoji_tween(gid, emo))
@@ -842,13 +890,17 @@ def main():
     if not a.no_sfx and sfxc["enabled"]:
         wsrc, wpeak, wdur = sfx_asset(job, sfxc["whoosh"])
         if wsrc and cam:
+            last_w = -99.0
             for i, p in enumerate(punches):
+                if p - last_w < 6.0:  # un whoosh à chaque punch = cliché : un toutes les 6 s au plus
+                    continue
+                last_w = p
                 st = round(max(0.0, p - wpeak), 3)
                 sfx_nodes.append(f'      <audio id="sfx-w{i}" class="clip" src="{wsrc}" data-start="{st}" '
                                  f'data-duration="{min(wdur, dur - st)}" data-track-index="11" data-volume="{sfxc["whooshVolume"]}"></audio>')
                 n_whoosh += 1
-        tsrc, tpeak, tdur = sfx_asset(job, sfxc["tick"])
-        if tsrc:
+        tsrc, tpeak, tdur = sfx_asset(job, sfxc["tick"]) if sfxc.get("tickCuts") else (None, 0, 0)
+        if tsrc:  # tick sur chaque coupe du dérush : signature de montage auto, seulement si "sfx": {"tickCuts": true}
             for i, sg in enumerate(m["segments"][1:]):
                 st = round(float(sg["out_start"]) - tpeak, 3)
                 if 0.05 < st < dur - 0.2:
@@ -886,6 +938,11 @@ def main():
     common_vals = {"logo": logo_rel, "bg": vis.get("bgColor", "#f6f4f0"), "ink": vis.get("inkColor", "#1a1a1a"),
                    "accent": accent, "font": family, "blend": vis.get("logoBlend", "normal")}
     T0, blocks = 0.0, []
+    if br.get("intro") and not br.get("introOuverture"):  # un logo en ouverture fait décrocher : la marque signe à la fin
+        intro_rep = f"intro « {br['intro']} » non posée (logo en ouverture) : branding.introOuverture: true pour la forcer"
+        br = {**br, "intro": None}
+    else:
+        intro_rep = None
     if br.get("intro"):
         block_file(job, br["intro"])
         idur = float(br.get("introDuration", 1.6))
@@ -907,7 +964,11 @@ def main():
         if hk.get("art") and (job / hk["art"]).exists():  # dessin du sujet (SVG) : references/accroches-dessin.md
             hv["art"] = (job / hk["art"]).read_text(encoding="utf-8")
         blocks = [mount(hname, "hook-anim", 0, hdur, W, H, 20, hv, z=200)]
-        T0 = round(hdur - 0.45, 3)  # la vidéo démarre sous le volet de sortie
+        # la voix démarre à l'image 0, l'accroche passe par-dessus (2,5 s de carton muet font décrocher) ;
+        # "hook": {"avant": true} pour l'ancien comportement (la vidéo démarre sous le volet de sortie)
+        T0 = round(hdur - 0.45, 3) if hk.get("avant") else 0.0
+        if not hk.get("avant"):
+            hook_end = max(hook_end, hdur - 0.3)  # bandeau nom, titre derrière : après l'accroche, pas dessous
 
     def shift(node):
         return re.sub(r'data-start="([\d.]+)"', lambda mm: f'data-start="{round(float(mm.group(1)) + T0, 3)}"', node)
@@ -928,7 +989,7 @@ def main():
     outro_d = 0.0
     if br.get("outro"):
         block_file(job, br["outro"])
-        outro_d = float(br.get("outroDuration", 3.4))
+        outro_d = min(float(br.get("outroDuration", 2.0)), 2.5)  # fin courte : 2 s, 2,5 s au plus
         blocks.append(mount(br["outro"], "brand-outro", T0 + dur, outro_d, W, H, 22,
                             {**common_vals, "tagline": brand.get("tagline", ""),
                              "info": (brand.get("contact") or {}).get("site", "")}, z=200))
@@ -1076,10 +1137,12 @@ def main():
         theme = ("glass" if ptheme == "glass" else "cards") if cards else ("light" if ptheme == "light" else "dark")
         blur_off = round(H * 0.15) if cards and vis.get("cardsBlur") else 0  # cartes au milieu : les calques vidéo suivent
         if blur_off:  # vidéo floutée : une carte ne reste pas plus de cardsMax s, puis retour au visage (net) jusqu'au temps fort suivant
-            mx = float(vis.get("cardsMax", 4.0))
             rep0 = pn.nodes(job, beats, cw, dur, T0, W, PH, vis, theme=theme, origin=(0, blur_off))[2]
+            n_cards = sum(1 for r_ in rep0 if r_.get("a") is not None and r_["type"] != "face")
+            # visage flouté 30 % du temps au plus (au-delà, la personne disparaît derrière les cartes : preset CapCut)
+            mx = min(float(vis.get("cardsMax", 3.0)), max(1.5, float(vis.get("blurShare", 0.3)) * dur / max(1, n_cards)))
             beats = list(beats) + [{"type": "face", "_t": r_["a"] + mx, "_auto": True} for r_ in rep0
-                                   if r_.get("a") is not None and r_["type"] != "face" and r_["duree"] > mx + 1.0]
+                                   if r_.get("a") is not None and r_["type"] != "face" and r_["duree"] > mx + 0.6]
         panel_html, pjs, panel_rep, layers = pn.nodes(job, beats, cw, dur, T0, W, PH, vis, theme=theme, origin=(0, blur_off))
         panel_html += "\n" + "\n".join(layers)
         tw += pjs
@@ -1117,15 +1180,41 @@ def main():
             split_css += f"\n  #panel.paper.light.cards {{ top: {blur_off}px; }}"
             for r_ in sorted((r_ for r_ in panel_rep if r_.get("a") is not None), key=lambda r_: r_["a"]):
                 face_ = r_["type"] == "face"
-                tw.append(f'  tl.to("#a-roll", {{ filter: "{"blur(0px) brightness(1)" if face_ else "blur(16px) brightness(.6)"}", '
+                tw.append(f'  tl.to("#a-roll", {{ filter: "{"blur(0px) brightness(1) saturate(1)" if face_ else "blur(10px) brightness(.58) saturate(1.15)"}", '
                           f'duration: 0.22, ease: "power2.out" }}, {r_["a"]});')
                 tw.append(f'  tl.set("#panel", {{ autoAlpha: {0 if face_ else 1} }}, {r_["a"]});')
+    # jump cuts : à chaque coupe du dérush (même prise), le cadrage alterne plan / plan resserré (×1,07, léger décalage),
+    # comme un monteur qui cache le saut ; jamais pendant un effet, un catalogue, un titre derrière ou les mots dynamiques
+    jc_iv = []
+    jc_on = c["camera"].get("jumpCuts", not low_res) and not a.no_cam and layout == "full" and not (track or fill or split or cards)
+    if jc_on and not mots_on:
+        busy = ([cat_win] if cat_win else []) + [(r_["a"], r_["a"] + r_.get("duree", 0.6)) for r_ in (fx_rep or []) if r_.get("a") is not None]
+        if behind_rep:
+            busy.append((behind_rep["a"], behind_rep["a"] + behind_rep["duree"]))
+        state, t_on, n_on = 0, None, 0
+        evs = sorted([(float(sg_["out_start"]), "cut") for sg_ in m["segments"][1:]] + [(b0_ - 0.05, "busy") for b0_, _ in busy])
+        for t_, kind_ in evs:
+            inside = any(b0_ - 0.3 <= t_ <= b1_ + 0.3 for b0_, b1_ in busy)
+            nxt_state = 0 if (kind_ == "busy" or inside) else 1 - state
+            if nxt_state == state:
+                continue
+            state = nxt_state
+            if state:
+                n_on += 1
+                dx_ = round(W * 0.012 * (1 if n_on % 2 else -1), 1)
+                tw.append(f'  tl.set("#jc", {{ scale: 1.07, x: {dx_} }}, {round(max(0.0, t_), 3)});')
+                t_on = t_
+            else:
+                tw.append(f'  tl.set("#jc", {{ scale: 1, x: 0 }}, {round(max(0.0, t_), 3)});')
+                jc_iv.append([round(t_on, 3), round(t_, 3), 1.07])
+        if state and t_on is not None:
+            jc_iv.append([round(t_on, 3), round(dur, 3), 1.07])
     # géométrie de la vidéo à l'écran (face.py la rejoue pour situer le visage)
     geo = None
     if src.get("width") and not cards:
         geo = {"W": W, "H": H, "src": [src["width"], src["height"]], "focusX": vis["focusX"],
                "fit": "track" if track else ("contain" if fill else "cover"), "cam": cam,
-               "zooms": [[z["t"], z["fin"], 1.12 if z["kind"] == "sec" else 1.09] for z in zooms]}
+               "zooms": [[z["t"], z["fin"], 1.12 if z["kind"] == "sec" else 1.09] for z in zooms] + jc_iv}
         if track:
             geo.update(VW=VW, track={"start": track["start"], "moves": track["moves"]})
         if split:
@@ -1159,6 +1248,32 @@ def main():
         y_ = float(lt.get("top", (80 if fill else 50) if H > W else 64)) / 100 * H
         calques.append({"type": "bandeau", "nom": "bandeau-nom", "t0": round(lt_start, 3), "t1": round(lt_start + min(4.0, dur - lt_start), 3),
                         "box": [round(W * 0.05), round(y_), round(W * 0.75), round(y_ + 0.12 * min(W, H))], "estime": True})
+    # une seule couche de texte : quand une carte ou un bloc parle, le sous-titre se tait (la double lecture fait template) ;
+    # "text": {"captionsUnderGraphics": true} pour garder les deux (vidéo surtout vue sans le son)
+    quiet = []
+    if cap_blocks and not txt.get("captionsUnderGraphics") and not split:
+        if cards:  # une carte se tait dès le temps fort suivant (retour au visage compris) : on ne coupe que pendant qu'elle est là
+            seq = sorted((r_ for r_ in panel_rep if r_.get("a") is not None and r_.get("pose", True)), key=lambda r_: r_["a"])
+            for k_, r_ in enumerate(seq):
+                if r_.get("type") == "face" or not r_.get("duree"):
+                    continue
+                end_ = min(r_["a"] + r_["duree"], seq[k_ + 1]["a"] if k_ + 1 < len(seq) else 1e9)
+                quiet.append((r_["a"], end_))
+        if mj_.exists():
+            for mo_, rp in zip(read_json(mj_), motion_rep):
+                if rp.get("pose") and rp.get("a") is not None and mo_.get("block") not in ("lottie", "confetti", "fleche", "sticker"):
+                    quiet.append((float(rp["a"]) - T0, float(rp["a"]) - T0 + float(mo_.get("dur", 3))))
+    hushed = []
+    for b_ in list(cap_blocks):
+        span_ = b_["t1"] - b_["t0"]
+        cover = sum(max(0.0, min(b_["t1"], q1) - max(b_["t0"], q0)) for q0, q1 in quiet)
+        if span_ > 0 and cover / span_ > 0.5:
+            hushed.append(b_["id"])
+            cap_blocks.remove(b_)
+    if hushed:
+        hs = set(hushed)
+        nodes = [n_ for n_ in nodes if not any(f'id="{h_}"' in n_ for h_ in hs)]
+        tw = [l_ for l_ in tw if not any(f'"{h_}"' in l_ or f"#{h_} " in l_ for h_ in hs)]
     # sous-titres qui évitent le visage : vertical, plein cadre (l'écran partagé a sa propre couture)
     plat = a.plateforme or txt.get("platform", "tous")
     face_rep, cap_y = None, {}
@@ -1215,6 +1330,7 @@ def main():
     if style == "mono" and not (split or cards):  # police machine à écrire du style « mono »
         import panel as pn
         font_face += " " + pn.fonts(job)
+    MB = motion_blur_attr(vis)
     doc = f"""<!doctype html>
 <html lang="fr">
 <head>
@@ -1230,7 +1346,8 @@ def main():
   .zw {{ position: absolute; inset: 0; overflow: hidden; }}
   #cam {{ position: absolute; inset: 0; transform-origin: {vis["focusX"]}% 42%; will-change: transform; }}
   #zm {{ position: absolute; inset: 0; transform-origin: {vis["focusX"]}% 38%; }}
-  #fxv {{ position: absolute; inset: 0; }}  /* calque de la vidéo pour les effets (effets.py) : un clip vidéo ignore les transform */
+  #fxv {{ position: absolute; inset: 0; }}
+  #jc {{ position: absolute; inset: 0; transform-origin: {vis["focusX"]}% 38%; }}  /* cadrage alterné sur les jump cuts */  /* calque de la vidéo pour les effets (effets.py) : un clip vidéo ignore les transform */
   #a-roll {{ position: absolute; left: 0; top: 0; width: {W}px; height: {H}px; object-fit: {"contain" if fill else "cover"};
              object-position: {vis["focusX"]}% 50%; display: block; }}
   #a-cut {{ position: absolute; left: 0; top: 0; width: {W}px; height: {H}px; object-fit: cover; object-position: {vis["focusX"]}% 50%; }}
@@ -1239,14 +1356,15 @@ def main():
   .bh .bl {{ display: block; text-shadow: 0 .04em .12em rgba(0,0,0,.35); }}
   .bh .bl:nth-child(2) {{ color: {accent}; }}
   #a-fill {{ position: absolute; left: 0; top: 0; width: {W}px; height: {H}px; object-fit: cover;
-             filter: blur(40px) brightness(.55); transform: scale(1.15); }}
+             filter: blur(26px) brightness(.5) saturate(1.1); transform: scale(1.12); }}  /* assez net pour que le verre ait quelque chose à réfracter */
   .cap {{ position: absolute; left: 0; right: 0; top: {round(H * cap_top / 100)}px; overflow: visible; z-index: 50; }}
   #pbar {{ position: absolute; left: 6%; right: 6%; bottom: {round(H * 0.035)}px; height: {max(4, round(H * 0.0032))}px; border-radius: 99px;
           background: rgba(255,255,255,.42); overflow: hidden; z-index: 400; }}  /* barre de progression (visual.progressBar) */
   #pbar i {{ display: block; height: 100%; background: {accent}; transform-origin: 0 50%; transform: scaleX(0); }}
-  .cap .in {{ margin: 0 {round(W * 0.08)}px; text-align: center; font-family: '{family}'; font-weight: 900;
+  .cap .in {{ margin: 0 {round(cap_r)}px 0 {round(cap_l)}px; text-align: center; font-family: '{family}'; font-weight: 900;
              font-size: {cap_size}px; line-height: 1.08; color: {ink}; text-shadow: {SHADOW}; text-wrap: balance;
-             {"text-transform: uppercase; letter-spacing: -0.01em;" if style != "minimal" else "font-weight: 700;"} }}
+             font-variant-numeric: lining-nums tabular-nums; font-kerning: normal;
+             {"text-transform: uppercase; letter-spacing: 0.012em;" if style != "minimal" else "font-weight: 700;"} }}
   .cap.fond .in {{ width: fit-content; max-width: {round(W * 0.84)}px; margin: 0 auto; padding: .1em .35em .14em; border-radius: .22em;
                   background: rgba(0,0,0,.58); box-sizing: border-box; }}  /* gros plan : sous la bouche, sur fond sombre */
   .cap .w {{ display: inline-block; margin: 0 0.07em; transform-origin: 50% 70%; {"opacity: 0;" if style in ("pop", "duo", "seam", "mono") else ""} }}
@@ -1277,15 +1395,15 @@ def main():
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="reel" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}">
+  <div id="root" data-composition-id="reel" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}"{MB}>
     <div id="bg"></div>
 {fx_svg}
-    <div class="zw">
-      <div id="zm"><div id="cam"><div id="fxv">
+    <div class="zw" data-motion-blur="off">
+      <div id="zm"><div id="cam"><div id="fxv"><div id="jc">
         {f'<video id="a-fill" class="clip" src="assets/{esc(cut)}" data-start="{T0}" data-duration="{dur}" data-track-index="1" muted playsinline></video>' if fill else ""}
         <video id="a-roll" class="clip" src="assets/{esc(cut)}" data-start="{T0}" data-duration="{dur}"
                data-track-index="0" playsinline data-has-audio="true" data-volume="1"{' style="width: ' + str(VW) + 'px; max-width: none; object-fit: fill;"' if track else ''}></video>
-        </div>
+        </div></div>
 {behind_html}
       </div></div>
     </div>
@@ -1304,7 +1422,7 @@ def main():
   master.add(tl, {T0});
 {"  master.fromTo('#pbar i', { scaleX: 0 }, { scaleX: 1, duration: " + str(total) + ", ease: 'none' }, 0);" if vis.get("progressBar") else ""}
   const INK = {json.dumps(ink)}, ACCENT = {json.dumps(cap_acc)}, BOXINK = {json.dumps(hook_ink)};
-  const FIT = {json.dumps(fit_settings(style, family, W, cap_size, split))};
+  const FIT = {json.dumps(fit_settings(style, family, W, cap_size, split, round(W - cap_l - cap_r)))};
 {FIT_JS}
 {caption_js(style)}
 
@@ -1333,6 +1451,8 @@ def main():
 </body>
 </html>
 """
+    import motion
+    doc = motion.apply(doc, vis)  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     write_json(job / "work" / f"{a.slug}_build.json", {"script": "build_composition.py", "args": cli_args(ap, a)})
     write_json(job / "work" / f"{a.slug}_calques.json",
@@ -1340,8 +1460,8 @@ def main():
                 "geo": geo, "calques": sorted(calques, key=lambda c_: c_["t0"])})
     if not getattr(a, "no_sfx", False):  # bruitages sur ce qui apparaît (sound_design.py ; "sfx": {"design": false} pour s'en passer)
         sound_design.auto(job)
-    drifts = sum(1 for x in cam if x[4] == "power1.inOut")
-    out(ok=True, format=f"{W}x{H}", duree=total, contenu=dur, intro=T0, outro=outro_d, bandeau=bool(lt.get("name")),
+    drifts = sum(1 for x in cam if x[4] == "none")
+    out(ok=True, format=f"{W}x{H}", duree=total, contenu=dur, intro=T0, outro=outro_d, intro_ecartee=intro_rep, sous_titres_tus=len(hushed) or None, bandeau=bool(lt.get("name")),
         motions=motion_rep, plans_de_coupe=broll_rep, mode=mode, style=style,
         cadrage="écran partagé" if split else ("suit le visage" if track else ("image entière, fond flouté" if fill else "recadré")),
         panneau=panel_rep or None,

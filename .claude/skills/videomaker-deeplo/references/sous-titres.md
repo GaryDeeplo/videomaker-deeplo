@@ -57,3 +57,11 @@ Détections en cache dans `work/<vidéo>_visages.json` (partagé avec `reframe.p
 - build_footage / build_scenes : --style par défaut = text.captionStyle.
 - Zones couvertes par les applis (face.py, prudentes) : haut ~14 %, bas ~32-34 % (légende, compte, son), colonne de boutons
   à droite sur les 40 % du bas ; les sous-titres et blocs se placent hors de ces zones (plateforme : `text.platform`).
+
+## Règles de direction artistique (automatiques)
+- Une seule couche de texte : un groupe de sous-titres couvert à plus de 50 % par une carte (look cartes) ou un bloc
+  qui parle est retiré (`sous_titres_tus` dans le rapport) ; `"text": {"captionsUnderGraphics": true}` pour garder les
+  deux (vidéo surtout vue sans le son, LinkedIn).
+- En vertical plein cadre, la marge de droite (12,5 %) évite la colonne des boutons des applis.
+- Look cartes sur vidéo floutée : visage flouté 30 % du temps au plus (`visual.blurShare`), une carte 3 s au plus
+  (`visual.cardsMax`), puis retour au visage net.

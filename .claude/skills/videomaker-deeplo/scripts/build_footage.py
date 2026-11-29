@@ -34,11 +34,14 @@ import numpy as np
 from footage import camera_jitter, motion_profile, subject_x
 import sound_design
 from common import ROOT, block_file, brand_info, config, fail, job_dir, mount, music_beats, out, read_json, size_of, snap_beat, word_hit
+from build_composition import motion_blur_attr  # flou de mouvement du moteur
 
 esc = lambda s: html.escape(str(s), quote=True)
 RAMP_SRC, RAMP_FACTOR = 0.6, 0.4  # ralenti : 0,6 s de geste joué à 40 % (1,5 s à l'écran)
 JITTER_MIN = 1.0  # tremblement de la caméra (footage.camera_jitter, px sur 320) au-delà duquel on stabilise ; plans posés : < 0,3
 
+
+BT709 = ["-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
 def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=False, ramp=None):
     """Extrait [start, start + length] du clip, accéléré, au format W × H (recadré, ou image entière sur fond flouté).
@@ -52,6 +55,13 @@ def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=Fals
     if dst.exists():
         return dst, mark.exists()
     inp = ["-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", str(src)]
+    from common import hdr_to_sdr, probe as _probe
+    info_ = _probe(src)
+    if info_.get("hdr"):  # clip HDR (iPhone HLG, PQ) : ramené en SDR BT.709 d'abord, sinon il sort délavé
+        sdr = d / f"_sdr-{key}.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *inp, "-vf", hdr_to_sdr(info_), "-an", "-c:v", "libx264", "-preset", "medium",
+                        "-crf", "12", *BT709, sdr.name], check=True, cwd=d)
+        inp = ["-i", sdr.name]
     used = False
     if stab:  # passe 1 : mouvements de la caméra ; passe 2 : trajet lissé (les panoramiques voulus restent), léger zoom
         raw, sta = d / f"_raw-{key}.mp4", d / f"_sta-{key}.mp4"
@@ -61,7 +71,7 @@ def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=Fals
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw.name, "-vf", f"vidstabdetect=shakiness=6:accuracy=10:result={trf}",
                         "-f", "null", "-"], check=True, cwd=d)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", raw.name, "-vf",
-                        f"vidstabtransform=input={trf}:smoothing=20:optzoom=1:interpol=bicubic,unsharp=5:5:0.5:3:3:0.2", *enc, sta.name],
+                        f"vidstabtransform=input={trf}:smoothing=20:optzoom=1:interpol=bicubic,cas=0.3", *enc, sta.name],
                        check=True, cwd=d)
         before, after = camera_jitter(raw), camera_jitter(sta)
         used = after < 0.6 * before  # gardée seulement si elle tremble nettement moins (sinon le sujet a trompé l'outil)
@@ -87,7 +97,8 @@ def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=Fals
         else:
             args = ["-filter_complex", rfc + args[1].replace("[0:v]", "[rv]", 1)]
     subprocess.run(["ffmpeg", "-v", "error", "-y", *inp, *args, "-an",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-movflags", "+faststart", str(dst)], check=True, cwd=d)
+                    "-c:v", "libx264", "-preset", "medium", "-crf", "14", *BT709, "-movflags", "+faststart", str(dst)], check=True, cwd=d)
+    (d / f"_sdr-{key}.mp4").unlink(missing_ok=True)
     if stab:
         for f in (d / f"_raw-{key}.mp4", d / f"_sta-{key}.mp4", d / f"_stab-{key}.trf"):
             f.unlink(missing_ok=True)
@@ -469,7 +480,7 @@ def main():
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="footage" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}">
+  <div id="root" data-composition-id="footage" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}"{motion_blur_attr(vis)}>
 {chr(10).join(vids)}
     <div class="shade"></div><div class="shadeb"></div><div id="flash"></div>
 {chr(10).join(labels)}
@@ -491,6 +502,8 @@ def main():
 </body>
 </html>
 """
+    import motion
+    doc = motion.apply(doc, vis)  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     from build_composition import cli_args
     from common import write_json as _wj

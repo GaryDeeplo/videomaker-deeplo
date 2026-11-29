@@ -112,6 +112,18 @@ def shape(path, sr=11025):
     return round(max(0.0, first - 0.05), 3), round(body_end, 3)
 
 
+def last_sound(path, sr=11025):
+    """Fin réelle de la piste (s) : dernière tranche de 50 ms encore audible (30 dB sous les passages forts) + 0,3 s."""
+    a = mono(path, sr)
+    hop = sr // 20
+    n = len(a) // hop
+    if n < 10:
+        return len(a) / sr
+    db = 10 * np.log10(np.mean(a[:n * hop].reshape(n, hop) ** 2, axis=1) + 1e-12)
+    alive = np.nonzero(db > np.percentile(db, 80) - 30)[0]
+    return min(len(a) / sr, (alive[-1] + 1) * hop / sr + 0.3) if len(alive) else len(a) / sr
+
+
 def source_graph(start, dur, body_end):
     """[0:a] -> [raw] : dur s depuis start ; corps bouclé en fondu enchaîné si la piste est trop courte."""
     L = body_end - start
@@ -178,22 +190,30 @@ def main():
         src, meta = from_bank(a.mood, a.id, dur + (a.start or 0), job.name)
 
     first, body_end = shape(src)
-    # départ au premier passage énergique, s'il reste assez de corps derrière (sinon depuis le début)
-    start = a.start if a.start is not None else (first if body_end - first >= min(dur, 20) else 0.0)
-    graph, loop = source_graph(start, dur, max(body_end, start + 3.0))
-    fade_out = min(1.5, dur / 4)
+    total_len = float(probe(src)["duration"])
+    # fin musicale : la piste finit sur SA fin (calée à rebours sur la fin de la vidéo) quand il reste assez de corps
+    # dans la fenêtre ; sinon départ au premier passage énergique et fondu de sortie exponentiel jusqu'au silence
+    end_nat = min(total_len, last_sound(src))  # la dernière note (et sa résonance), pas le silence qui suit
+    backtimed = bool(a.start is None and end_nat - dur >= 0 and (body_end - (end_nat - dur)) >= dur * 0.6)
+    if backtimed:
+        start = round(end_nat - dur, 3)
+    else:
+        start = a.start if a.start is not None else (first if body_end - first >= min(dur, 20) else 0.0)
+    graph, loop = source_graph(start, dur, max(body_end, start + 3.0) if not backtimed else end_nat)
+    fade_out = min(0.4, dur / 6) if backtimed else min(2.5, dur / 4)
     dst = job / "assets" / f"{a.slug}_music.wav"
     bed = job / "assets" / f"{a.slug}_music_bed.wav"  # lit sans baisse : mix.py en tire la courbe précise
     with tempfile.TemporaryDirectory() as tmp:
         raw = Path(tmp) / "raw.wav"
         sh(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-filter_complex",
-            graph + f";[raw]afade=t=in:st=0:d=0.5,afade=t=out:st={dur - fade_out:.3f}:d={fade_out:.3f},"
+            graph + f";[raw]afade=t=in:st=0:d={0.5 if start > 0 else 0.02},afade=t=out:st={dur - fade_out:.3f}:d={fade_out:.3f}:curve=exp,"
             "aresample=48000,aformat=channel_layouts=stereo[out]", "-map", "[out]", "-c:a", "pcm_f32le", str(raw)],
            "ffmpeg (extrait musical)")
         lufs_in = integrated(raw)
         gain = (a.level - lufs_in) if lufs_in is not None and lufs_in > -70 else 0.0
         sh(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af",
-            f"volume={gain:.2f}dB,alimiter=limit=0.708:level=false:latency=true", "-c:a", "pcm_s16le", str(bed)],
+            f"equalizer=f=3000:t=q:w=1.2:g=-3,volume={gain:.2f}dB,alimiter=limit=0.708:level=false:latency=true",  # place pour la voix vers 3 kHz
+            "-c:a", "pcm_s16le", str(bed)],
            "ffmpeg (lit musical)")
     if a.no_duck:
         shutil.copy2(bed, dst)
@@ -205,7 +225,7 @@ def main():
 
     write_json(job / "work" / f"{a.slug}_music.json",
                {**{k: v for k, v in meta.items() if k != "file"}, "file": f"assets/{dst.name}",
-                "source_file": str(src), "start": start, "looped": loop, "level_lufs": a.level,
+                "source_file": str(src), "start": start, "looped": loop, "fin_musicale": backtimed, "level_lufs": a.level,
                 "measured_lufs": lufs_in, "gain_db": round(gain, 2), "ducked": not a.no_duck})
     credits = job / "renders" / "credits.txt"
     line = f"Musique : {meta.get('attribution')}\n"

@@ -148,7 +148,8 @@ def to_mp4(raw, dst):
     """Vidéo de coupe : 10 s max, sans son, 1080p max, h264 (léger et lisible partout)."""
     r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-t", "10", "-an", "-vf",
                         "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
-                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(dst)],
+                        "-c:v", "libx264", "-preset", "medium", "-crf", "15", "-pix_fmt", "yuv420p", "-colorspace", "bt709",
+                        "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", str(dst)],
                        capture_output=True, text=True)
     if r.returncode != 0:
         fail("conversion de la vidéo impossible", detail=r.stderr[-300:])

@@ -247,6 +247,11 @@ def verdict_of(pts):
             "infos": [f"{q} : {d}" for lvl, q, d in pts if lvl == "info"][:20]}
 
 
+PLACEHOLDERS = ["Prénom Nom", "Fonction, entreprise", "Votre titre ici", "Votre boutique", "Votre accroche", "Votre texte",
+                "adresse · site · téléphone", "Julie vient de réserver", "Concurrent A", "boulanger à Lyon", "toncompte",
+                "Lorem ipsum", "Formule Confort", "Le pain le plus"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("job")
@@ -274,8 +279,8 @@ def main():
     for t, d in blacks(v):
         if t > 0.2 and t + d < dur - 0.3:  # fondu au noir d'ouverture ou de fin : normal
             pts.append(("à revoir", "image noire", f"{d} s à {t} s"))
-    for t, d in freezes(v):
-        pts.append(("info", "image figée", f"{d} s à {t} s (vidéo trop courte pour son plan ? ou plan fixe voulu)"))
+    for t, d in freezes(v):  # au-delà de 3 s, plus rien ne bouge : on décroche (une info nouvelle toutes les 2 s environ)
+        pts.append(("à revoir" if d > 3.0 else "info", "image figée", f"{d} s à {t} s (vidéo trop courte pour son plan ? ou plan fixe voulu)"))
     work = job / "work"
     spoken = (work / f"{a.slug}_text.json").exists()
     lufs, peak = loudness(v)
@@ -340,6 +345,12 @@ def main():
         m = re.search(r"\d+", str(read_json(bj).get("duree", "")))
         if m and abs(dur - int(m.group())) > max(5, int(m.group()) * 0.35):
             pts.append(("info", "durée", f"{dur:.1f} s pour un brief de {m.group()} s"))
+    idx = job / "index.html"  # texte d'exemple de la bibliothèque resté tel quel (« Prénom Nom », « Votre titre ici »…)
+    if idx.exists():
+        page = idx.read_text(encoding="utf-8", errors="replace")
+        for ph in PLACEHOLDERS:
+            if ph.lower() in page.lower():
+                pts.append(("à revoir", "texte d'exemple", f"« {ph} » est encore dans la vidéo : remplace-le par la vraie valeur"))
     try:  # visage couvert par un calque (face.py, positions écrites par build_composition)
         from face import couverture
         pts += couverture(job, a.slug)

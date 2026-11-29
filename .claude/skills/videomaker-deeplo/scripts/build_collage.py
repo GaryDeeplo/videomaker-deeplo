@@ -19,6 +19,7 @@ work/<slug>_collage.json :
 x / y / w en % de l'image (centre de l'objet, largeur). "pieces" : l'objet se fend en morceaux reliés à leurs étiquettes.
 Musique : add_music.py (même slug) ; sans musique, chaque écran dure "dur". Objets Pixabay : crédits dans renders/credits.txt.
 """
+from build_composition import motion_blur_attr  # flou de mouvement du moteur
 import argparse
 import hashlib
 import html
@@ -335,7 +336,7 @@ def main():
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="collage" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}">
+  <div id="root" data-composition-id="collage" data-start="0" data-width="{W}" data-height="{H}" data-duration="{total}"{motion_blur_attr({})}>
 {chr(10).join(nodes)}
 {audio}
   </div>
@@ -350,6 +351,8 @@ def main():
 """
     import panel as pn
     doc = doc.replace("<style>\n", "<style>\n  " + pn.fonts(job) + "\n", 1)
+    import motion
+    doc = motion.apply(doc, c.get("visual", {}))  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     out(ok=True, format=f"{W}x{H}", duree=total, ecrans=len(scenes), musique=bool(audio), sur_les_temps=bool(beats),
         suite="npx hyperframes check, puis snapshot (un par écran) ; objets Pixabay : crédits dans renders/credits.txt")

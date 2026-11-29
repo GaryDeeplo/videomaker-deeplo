@@ -209,7 +209,7 @@ def clean_word(w, lang="fr"):
     m = re.search(r"[\s.,;:…!?]+$", t)
     if m:
         keep = "".join(ch for ch in m.group(0) if ch in "!?")
-        t = t[:m.start()] + ((NBSP if lang == "fr" else "") + keep if keep and m.start() else keep)
+        t = t[:m.start()] + ((" " if lang == "fr" else "") + keep if keep and m.start() else keep)  # espace fine insécable
     return t or w
 
 

@@ -32,6 +32,7 @@ import panel as pn
 from build_composition import SHADOW, caption_css, caption_js, caption_spans
 import sound_design
 from common import ROOT, add_credit, config, fail, job_dir, music_beats, out, probe, read_json, scale_of, size_of, snap_beat, word_hit, write_json
+from build_composition import motion_blur_attr  # flou de mouvement du moteur
 
 esc = lambda s: html.escape(str(s), quote=True)
 VENDOR = ROOT / ".claude" / "skills" / "videomaker-deeplo" / "vendor" / "fonts"
@@ -44,7 +45,7 @@ def vivid(c):
 
 
 def title_html(text, acc_cls="a"):
-    return re.sub(r"\*([^*]+)\*", lambda m: f'<span class="{acc_cls}">{esc(m.group(1))}</span>', esc(text).replace("&#x27;", "'"))
+    return re.sub(r"\*([^*]+)\*", lambda m: f'<span class="{acc_cls}">{esc(m.group(1))}</span>', esc(text).replace("&#x27;", "’"))  # apostrophe typographique
 
 
 def media_src(job, src):
@@ -328,7 +329,7 @@ def build(a):
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="punch" data-start="0" data-width="{W}" data-height="{H}" data-duration="{dur}">
+  <div id="root" data-composition-id="punch" data-start="0" data-width="{W}" data-height="{H}" data-duration="{dur}"{motion_blur_attr(vis)}>
 {chr(10).join(shots)}
     <div class="grad"></div>
     <div id="burst"></div>
@@ -351,6 +352,8 @@ def build(a):
 </body>
 </html>
 """
+    import motion
+    doc = motion.apply(doc, vis)  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     from build_composition import cli_args
     from common import write_json as _wj

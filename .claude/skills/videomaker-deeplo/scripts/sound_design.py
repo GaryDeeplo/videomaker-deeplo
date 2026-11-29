@@ -248,8 +248,12 @@ def existing(html_):
     return res
 
 
-def select(ev, taken, total, gap=0.45):
-    """Sons gardés : priorité aux changements de plan, écarts, même famille espacée, puis budget."""
+WHOOSHES, WHOOSH_GAP = {"whoosh", "swoosh", "swoosh_soft"}, 5.0
+
+
+def select(ev, taken, total, gap=0.45, taken_wh=()):
+    """Sons gardés : priorité aux changements de plan, écarts, même famille espacée, puis budget.
+    taken_wh : instants des whoosh déjà posés par le monteur (punchs, effets), pour l'espacement des whoosh."""
     casc, cid, prev = {}, 0, None
     for i, e in enumerate(ev):  # cascades : pops successifs du même clip (1,5 s au plus), ou à moins de 0,8 s
         if e[1] == "pop":
@@ -268,6 +272,8 @@ def select(ev, taken, total, gap=0.45):
                 continue
             if any(k[1] == fam and abs(t - k[0]) < SAME_FAM and not same(k) for k in kept):
                 continue
+            if fam in WHOOSHES and any(k[1] in WHOOSHES and abs(t - k[0]) < WHOOSH_GAP for k in kept + [(x, "whoosh") for x in taken_wh]):
+                continue  # un whoosh à chaque changement = cliché de montage auto : un toutes les 5 s au plus
             if c is not None and sum(1 for k in kept if same(k)) >= len(SCALE):
                 continue
             kept.append((t, fam, what, info, i, c))
@@ -333,7 +339,8 @@ def apply(job, gap=0.45, off=False):
     dur_m = re.search(r'data-composition-id="[^"]+"[^>]*data-duration="([\d.]+)"', h)
     total = float(dur_m.group(1)) if dur_m else 1e9
     ev = [e for e in events(h, job, luxe, punch) if 0.1 < e[0] < total - 0.2]
-    kept = select(ev, existing(h), total, gap)
+    wh = [float(x) for x in re.findall(r'<audio[^>]*id="sfx-(?:w|fx|br)\d*"[^>]*data-start="([\d.]+)"', h)]
+    kept = select(ev, existing(h), total, gap, taken_wh=wh)
     pk = Picker(rng)
     plan, casc_file, casc_n, layers, risers = [], {}, {}, [], []
 

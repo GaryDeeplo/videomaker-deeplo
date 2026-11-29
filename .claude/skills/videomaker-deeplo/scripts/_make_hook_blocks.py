@@ -47,7 +47,7 @@ SPLIT = """        const T = String(v.text || ""), host = document.querySelector
         });
         const LW = Math.max.apply(null, T.split(" ").map(function (w) { return w.length; }).concat([1]));  // le mot le plus long tient dans la largeur
         const NL = T.length <= 14 ? 1 : (T.length <= 30 ? 2 : 3);  // un titre plus long passe sur 2 ou 3 lignes au lieu de rapetisser
-        host.style.fontSize = Math.max(5, Math.min(12, 82 / (0.62 * Math.ceil(T.length / NL)), 82 / (0.74 * LW))) + "vmin";
+        host.style.fontSize = Math.max(5, Math.min(12, 80 / (0.66 * Math.ceil(T.length / NL)), 80 / (0.8 * LW))) + "vmin";  // marge pour les capitales larges et le halo
         const CH = document.querySelectorAll(r + ".ch");
         const EXIT = Math.max(1.2, D - 0.45);"""
 EXIT = """        tl.fromTo(r + ".hk", { clipPath: "inset(0% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 100% 0%)", duration: 0.42, ease: "power3.in" }, EXIT);"""

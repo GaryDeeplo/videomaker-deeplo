@@ -92,8 +92,24 @@ def fonts_css(job, vis, dst):
     return brand_faces(job, vis, dst=dst, url="")
 
 
+def glued(title):
+    """Mots du titre, ceux qui ne se séparent pas (« dès 50 000 € », « de la ») réunis par une espace insécable."""
+    from build_composition import glue_flags, join_numbers
+    ws = join_numbers([{"w": w, "start": 0, "end": 0} for w in title.split()])
+    g = glue_flags(ws)
+    out, cur = [], []
+    for j, w in enumerate(ws):
+        cur.append(w["w"])
+        if not g[j]:
+            out.append(" ".join(cur))
+            cur = []
+    if cur:
+        out.append(" ".join(cur))
+    return out
+
+
 def title_html(title, accent_last=True):
-    ws = title.split()
+    ws = glued(title)
     return " ".join(f'<span class="k">{esc(w)}</span>' if (accent_last and i == len(ws) - 1) else esc(w)
                     for i, w in enumerate(ws))
 
@@ -118,8 +134,9 @@ def page(W, H, items, vis, font_css):
             side = "right" if (wide and v == "cote") else "center"
             bg = (f'<img class="blur" src="{img}"><img class="fit fit-{side}" src="{img}">')
         if v == "bandeau":
-            lines = title.upper().split()
-            mid = (len(lines) + 1) // 2
+            lines = glued(title.upper())  # coupe en 2 lignes équilibrées, jamais entre « dès » et « 50 000 € »
+            tot = sum(len(x) for x in lines)
+            mid = min(range(1, len(lines) + 1), key=lambda k: abs(sum(len(x) for x in lines[:k]) - tot / 2)) if len(lines) > 1 else 1
             txt = (f'<div class="t-band"><span>{esc(" ".join(lines[:mid]))}</span>'
                    + (f'<span>{esc(" ".join(lines[mid:]))}</span>' if lines[mid:] else "") + "</div>")
         elif v == "impact":
@@ -149,7 +166,7 @@ html, body {{ margin: 0; width: {W}px; height: {H}px; overflow: hidden; backgrou
                line-height: 1.05; padding: .08em .3em .12em; border-radius: .12em; box-shadow: 0 .12em .4em rgba(0,0,0,.35); }}
 .t-impact {{ position: absolute; left: {round(50*u)}px; right: {round(50*u)}px; top: {max(round(H*0.07), gpad + round(50*u))}px; text-align: center;
             color: #fff; font-weight: 900; font-size: {round((130 if not wide else 110)*u)}px; line-height: .98; text-wrap: balance;
-            -webkit-text-stroke: .08em #000; paint-order: stroke fill; text-shadow: 0 .06em 0 #000, 0 .2em .5em rgba(0,0,0,.5); }}
+            -webkit-text-stroke: .035em #000; paint-order: stroke fill; text-shadow: 0 .05em .25em rgba(0,0,0,.55); letter-spacing: .01em; }}
 .v-impact::before {{ content: ""; position: absolute; inset: 0 0 55% 0; background: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,0)); }}
 .shade-side {{ position: absolute; inset: 0; background: {"linear-gradient(90deg, rgba(0,0,0,.85) 0%, rgba(0,0,0,.55) 45%, rgba(0,0,0,0) 70%)" if wide
                else "linear-gradient(180deg, rgba(0,0,0,.8) 0%, rgba(0,0,0,.35) 40%, rgba(0,0,0,0) 60%)"}; }}

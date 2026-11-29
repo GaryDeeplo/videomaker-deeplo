@@ -1,4 +1,4 @@
-"""MASTER FINAL -> renders/<nom>_final.mp4  (vidéo copiée, audio masterisé)
+"""MASTER FINAL -> renders/<nom>_final.mp4  (image finie : débandage + grain fin + encodage soigné ; audio masterisé)
 
 Vers -14 LUFS intégrés (norme Reels / TikTok / YouTube), true peak -2 dBTP avant AAC (l'encodage AAC ajoute ~0,5 dB).
 Chaîne : gain de départ mesuré (le mix arrive près de la cible), compresseur de « glue » léger (seuil -16 dB, 1,5:1,
@@ -11,7 +11,11 @@ Garde-fous (d'après ffmpeg-skill, MIT) :
   - crête > -1 dBTP dans le MP4 (dépassement de l'AAC) : ré-encodage en 256k, puis 320k, puis plafond abaissé.
   - son coupé à la longueur de l'image (loudnorm rend son dernier bloc entier : +0,1 s sinon) ; AAC 48 kHz stéréo.
 
-  python finalize.py <job> <render.mp4> [--lufs -14] [--tp -2]
+Image (finition.py) : débandage des dégradés, grain de luminance fin (visual.grain, 3 par défaut, 0 = sans), 4:2:0 précis,
+x264 slow crf 16 (aq-mode 3). Depuis un rendu ProRes (deliver.py), c'est le seul encodage avec pertes. --sans-finition :
+vidéo copiée telle quelle.
+
+  python finalize.py <job> <render.mp4|.mov> [--lufs -14] [--tp -2] [--sans-finition]
 """
 import argparse
 import json
@@ -19,7 +23,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from common import fail, job_dir, out, probe, sh
+from common import config, fail, job_dir, out, probe, sh
 
 LIMIT = -1.0  # crête maximale admise dans le MP4 livré (dBTP)
 LRA = 9.0  # plage maximale livrée (LU)
@@ -72,6 +76,7 @@ def main():
     ap.add_argument("render")
     ap.add_argument("--lufs", type=float, default=-14.0)
     ap.add_argument("--tp", type=float, default=-2.0)
+    ap.add_argument("--sans-finition", action="store_true", help="vidéo copiée sans débandage, grain ni ré-encodage")
     a = ap.parse_args()
     job = job_dir(a.job)
     src = Path(a.render)
@@ -95,6 +100,14 @@ def main():
     keep = min(x for x in ((info.get("audio") or {}).get("duration"), info.get("video_duration"), info["duration"]) if x)
 
     dst = src.with_name(src.stem.replace("_draft", "") + "_final.mp4")
+    vsrc = src  # image : finie une seule fois (les passes audio ci-dessous ne la ré-encodent pas)
+    if not a.sans_finition:
+        import finition
+        grain = config(job).get("visual", {}).get("grain", 3)
+        vsrc = dst.with_name(dst.stem + "_image.mp4")
+        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-map", "0:v", "-vf", finition.master_vf(grain or 0),
+            *finition.MASTER_X264, "-an", str(vsrc)], "ffmpeg (finition de l'image)")
+        notes.append(f"image finie : débandage, grain {grain or 0}, x264 slow crf 16")
     ceiling, bitrate, steps, rounds = a.tp, "192k", ["256k", "320k"], 0
     mj, mj_for = None, None
 
@@ -115,7 +128,7 @@ def main():
             if mode == "dynamic":  # en dynamique, loudnorm horodate lui-même ses blocs (saut de ~0,1 s après un silence)
                 af += ",asetpts=N/SR/TB"
         af += f",atrim=duration={keep:.6f},aresample=48000"  # atrim juste après loudnorm (ffmpeg 5.1)
-        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-map", "0:v", "-c:v", "copy", "-map", "0:a",
+        sh(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-i", str(vsrc), "-map", "1:v", "-c:v", "copy", "-map", "0:a",
             "-af", af, "-c:a", "aac", "-b:a", bitrate, "-ar", "48000", "-ac", "2", "-movflags", "+faststart", str(dst)],
            "ffmpeg (master)")
         return mode
@@ -148,6 +161,8 @@ def main():
             mode, lufs, peak = master(fixed)
             if lufs is not None and abs(lufs - a.lufs) > 0.5:
                 mode, lufs, peak = master(fixed + a.lufs - lufs)
+    if vsrc != src:
+        vsrc.unlink(missing_ok=True)
     ok = lufs is not None and abs(lufs - a.lufs) <= 1.0 and peak is not None and peak <= LIMIT
     out(ok=ok, final=str(dst), lufs=lufs, true_peak=peak, cible=f"{a.lufs} LUFS, crête ≤ {LIMIT:g} dBTP, plage ≤ {LRA:g} LU",
         verdict="OK" if ok else "À CORRIGER", mode={"linear": "linéaire", "dynamic": "dynamique"}.get(mode, mode),

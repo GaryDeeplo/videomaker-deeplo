@@ -48,7 +48,7 @@ Les temps ne s'écrivent jamais : ils viennent de la voix générée (`voice.py`
 - `beforeafter` : uniquement de vraies photos avant / après du client ; la voix dit « après » pour lancer le volet.
 - `product` : PNG détouré (fond transparent) ; le détourage automatique HyperFrames ne vaut que pour des personnes.
 - `team` : vrais noms et photos, avec l'accord des personnes.
-- `transition` facultative par scène : `wipe-up`, `wipe-left`, `fade`, `iris`, `zoom`, `blur` (une ou deux par vidéo, pas toutes).
+- `transition` facultative par scène : `push-up` / `push-left` (défaut, en alternance : la scène arrive d'un bloc), `wipe-up`, `wipe-left`, `fade`, `iris`, `zoom`, `blur` (une ou deux par vidéo, pas toutes).
 
 ## Chaîne
 ```bash

@@ -6,6 +6,9 @@ scènes, couvertures).
   visual.titleFont : {"family": "Playfair Display", "file": "…", "weight": 400} : police des titres (accroche, titres
                      des temps forts, grands chiffres) ; sans elle, les titres gardent fontFamily.
 Chemins relatifs cherchés dans inbox/ du job, le job, puis la racine du projet ; copiés dans <job>/assets/fonts.
+Une famille sans fichier est prise dans vendor/fonts/google/ si elle y est (Inter par défaut) : jamais de police
+système de remplacement. Le navigateur ne fabrique jamais de faux gras ni de fausse italique (font-synthesis: none) :
+une graisse absente de la charte prend la plus proche qui existe.
 """
 import shutil
 from pathlib import Path
@@ -13,6 +16,15 @@ from pathlib import Path
 from common import ROOT, fail
 
 FMT = {".woff2": "woff2", ".woff": "woff", ".ttf": "truetype", ".otf": "opentype"}
+GOOGLE = Path(__file__).resolve().parent.parent / "vendor" / "fonts" / "google"
+
+
+def bundled(family):
+    """Police variable livrée avec le skill pour cette famille (« Inter » -> vendor/fonts/google/inter/…), sinon None."""
+    d = GOOGLE / "".join(ch for ch in str(family).lower() if ch.isalnum())
+    files = sorted(d.glob("*.ttf")) if d.is_dir() else []
+    roman = [f for f in files if "italic" not in f.name.lower()]
+    return (roman or files or [None])[0]
 
 
 def _copy(job, rel, dst):
@@ -46,9 +58,14 @@ def brand_faces(job, vis, dst=None, url=None):
         face(fam, f["file"], f.get("weight", 400), f.get("style", "normal"), f.get("format"))
     if vis.get("fontFile"):  # police variable : toutes les graisses
         face(fam, vis["fontFile"], "100 900")
+    if not vis.get("fonts") and not vis.get("fontFile") and bundled(fam):  # famille sans fichier : celle du skill
+        face(fam, str(bundled(fam)), "100 900")
     tf = vis.get("titleFont")
     if tf and tf.get("file"):
         face(tf["family"], tf["file"], tf.get("weight", 400), tf.get("style", "normal"))
+    elif tf and tf.get("family") and bundled(tf["family"]):
+        face(tf["family"], str(bundled(tf["family"])), "100 900")
+    css.append("html, body { font-synthesis: none; }")  # jamais de faux gras : la graisse la plus proche qui existe
     return " ".join(css)
 
 

@@ -23,6 +23,7 @@ from build_composition import SHADOW, STYLES, caption_css, caption_js, caption_s
 import sound_design
 from common import (ROOT, add_credit, block_file, brand_info, config, fail, job_dir, motion_nodes, mount, out, read_json,
                     size_of)
+from build_composition import motion_blur_attr  # flou de mouvement du moteur
 
 OV = 0.45  # chevauchement des scènes (transition)
 
@@ -149,7 +150,7 @@ def main():
                 sfx_times.append(s)
             continue
         if i:
-            js.append(f'  enter("#{sid}", {s}, {json.dumps(sc.get("transition", "wipe-up" if i % 2 else "wipe-left"))});')
+            js.append(f'  enter("#{sid}", {s}, {json.dumps(sc.get("transition", "push-up" if i % 2 else "push-left"))});')
             sfx_times.append(s)
 
         is_vid = bool(sc.get("image")) and str(sc["image"]).lower().endswith((".mp4", ".webm", ".mov"))
@@ -161,7 +162,7 @@ def main():
             body += '<div class="shade"></div>'
             js.append(f'  tl.set("#vb{i}", {{ opacity: 1 }}, {s}); tl.set("#vb{i}", {{ opacity: 0 }}, {round(s + d, 3)});')
             if i:
-                js.append(f'  enter("#vb{i}", {s}, {json.dumps(sc.get("transition", "wipe-up" if i % 2 else "wipe-left"))});')
+                js.append(f'  enter("#vb{i}", {s}, {json.dumps(sc.get("transition", "push-up" if i % 2 else "push-left"))});')
             js.append(f'  tl.fromTo("#vb{i} .kb", {{ scale: 1.04 }}, {{ scale: 1.12, duration: {d}, ease: "none", immediateRender: false }}, {s});')
         elif sc.get("image") and kind in ("photo", "hook"):
             img = asset(job, sc["image"], "img")
@@ -632,7 +633,7 @@ def main():
 </style>
 </head>
 <body>
-  <div id="root" data-composition-id="film" data-start="0" data-width="{W}" data-height="{H}" data-duration="{dur}">
+  <div id="root" data-composition-id="film" data-start="0" data-width="{W}" data-height="{H}" data-duration="{dur}"{motion_blur_attr(vis)}>
 {chr(10).join(video_bg)}
 {chr(10).join(nodes)}
 {chr(10).join(extra_nodes)}
@@ -693,6 +694,11 @@ def main():
         immediateRender: false }}, t);
       return;
     }}
+    if (how === "push-up" || how === "push-left") {{  // poussée : la scène arrive d'un bloc (flou de mouvement du moteur), sans fondu
+      const v = how === "push-up" ? {{ yPercent: 100 }} : {{ xPercent: 100 }};
+      tl.fromTo(w, v, {{ yPercent: 0, xPercent: 0, duration: {OV} + 0.1, ease: "expo.inOut", immediateRender: false }}, t);
+      return;
+    }}
     const from = how === "wipe-left" ? "inset(0 0 0 100%)" : how === "fade" ? "inset(0 0 0 0)" : "inset(100% 0 0 0)";
     tl.fromTo(w, {{ clipPath: from, opacity: how === "fade" ? 0 : 1 }},
       {{ clipPath: "inset(0 0 0 0)", opacity: 1, duration: {OV}, ease: "power3.inOut", immediateRender: false }}, t);
@@ -707,6 +713,8 @@ def main():
 </body>
 </html>
 """
+    import motion
+    doc = motion.apply(doc, vis)  # courbes de la marque (punchy / doux), partagées par toute la vidéo
     (job / "index.html").write_text(doc, encoding="utf-8")
     from build_composition import cli_args
     from common import write_json as _wj

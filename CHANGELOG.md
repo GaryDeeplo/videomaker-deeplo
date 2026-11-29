@@ -3,6 +3,15 @@
 Chaque section « ## <version> » liste ce qui a changé. L'accueil du skill prévient quand une version plus récente est
 publiée ; « mets à jour le skill » lance `python .claude/skills/videomaker-deeplo/scripts/update.py install`.
 
+## 2026.11.29
+Grande passe qualité « niveau monteur pro », d'après un audit de 5 spécialistes (animation, typographie, image, son, direction artistique).
+- Défauts visibles corrigés : la police par défaut est enfin chargée (Inter sortait en Arial), plus de faux gras, le mot dit change de couleur sans grossir (plus d'espaces mangées), les mots-outils (« de », « on », « qui ») ne sont plus jamais seuls en géant ni surlignés, ombre courte et propre, chiffres alignés, espaces fines et apostrophes typographiques, couvertures sans coupe dans un montant ; la QA bloque les textes d'exemple restés tels quels.
+- Ouverture : la voix démarre dès la première image sous l'accroche (plus de carton muet), pas de logo en ouverture par défaut ; fin de marque de 2 s.
+- Image : balance des blancs mesurée (la peau sert de référence quand un visage est là) + courbe douce + LUT de marque facultative ; petites sources nettoyées avant agrandissement ; master fini depuis un rendu ProRes (débandage, grain fin, encodage soigné) ; clips HDR d'iPhone corrects dans les montages sans paroles.
+- Montage et son : fondus enchaînés et fond de pièce aux coupes (plus de silence numérique), mots jamais rognés, voix réglée avant le compresseur, blancs gardés selon la ponctuation, cadrage alterné sur les jump cuts, plus de « tick » à chaque coupe, whoosh espacés, musique moins écrasée et calée pour finir sur sa dernière note.
+- Animation : flou de mouvement sur les graphismes, système de courbes de la marque (punchy / doux) partagé par toute la vidéo avec un vrai ressort, caméra à dérive continue, zooms selon la force du mot, scènes qui arrivent d'un bloc, titres révélés par masque, plus de flou-fondu.
+- Direction artistique : une seule couche de texte à la fois (le sous-titre se tait sous une carte), visage flouté 30 % du temps au plus, sous-titres hors des boutons des applis, image figée de plus de 3 s signalée.
+
 ## 2026.11.28
 - Catalogue en rafale (« N trucs que… ») : tu énumères face caméra et chaque mot dit allume son élément dans un sommaire numéroté et lance sa démo dans un téléphone (aperçu de la bibliothèque ou ton clip) ; personne décalée pour faire la place, sortie de l'habillage en flou, pas de sous-titres pendant.
 - Quatre effets sur la personne, posés sur des mots dits : vertigo (le décor recule, la personne garde sa taille), frame break (l'image rétrécit dans un cadre de Reel, la tête en sort), doodle boil (contour dessiné qui tremble + petits dessins) et zoom-through (zoom à travers l'image sur une coupe) ; nom de l'effet affichable en pastille.

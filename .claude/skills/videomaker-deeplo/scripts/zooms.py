@@ -96,8 +96,10 @@ def strong_words(job, slug, per_min=8.0, gap=3.5):
         fin = min(dur - 0.2, max(words[i]["end"] + 0.5, min(g["end"] + 0.25, s + 1.8)))  # jusqu'à la fin du groupe dit
         picked.append({"t": round(max(0.0, s - 0.04), 3), "fin": round(fin, 3), "mot": w_clean(words[i]["w"]), "score": round(float(sc[i]), 2)})
     picked.sort(key=lambda q: q["t"])
-    for k, q in enumerate(picked):
-        q["kind"] = "sec" if k % 2 == 0 else "glisse"
+    if picked:  # le type suit la force du mot (les plus appuyés en coup sec), pas une alternance mécanique
+        med = sorted(q["score"] for q in picked)[len(picked) // 2]
+        for q in picked:
+            q["kind"] = "sec" if q["score"] > med or len(picked) == 1 else "glisse"
     return picked
 
 
@@ -110,9 +112,10 @@ def zoom_js(events, sel="#zm", amount=0.12):
     js = []
     for e in events:
         t, f = e["t"], e["fin"]
-        if e["kind"] == "sec":
-            js.append(f'  tl.set("{sel}", {{ scale: {1 + amount} }}, {t});')
-            js.append(f'  tl.set("{sel}", {{ scale: 1 }}, {f});')
+        if e["kind"] == "sec":  # coup sec : 2 images d'élan avec un léger dépassement, retour en 3 images (avec le flou de mouvement)
+            js.append(f'  tl.fromTo("{sel}", {{ scale: 1 }}, {{ scale: {round(1 + amount * 1.12, 3)}, duration: 0.066, ease: "power2.in", immediateRender: false }}, {round(max(0, t - 0.066), 3)});')
+            js.append(f'  tl.to("{sel}", {{ scale: {1 + amount}, duration: 0.12, ease: "power2.out" }}, {t});')
+            js.append(f'  tl.to("{sel}", {{ scale: 1, duration: 0.1, ease: "power2.inOut" }}, {round(max(t + 0.15, f - 0.1), 3)});')
         else:
             js.append(f'  tl.fromTo("{sel}", {{ scale: 1 }}, {{ scale: {round(1 + amount * 0.75, 3)}, duration: 0.32, ease: "power3.out", immediateRender: false }}, {t});')
             js.append(f'  tl.to("{sel}", {{ scale: 1, duration: 0.35, ease: "power2.inOut" }}, {round(max(t + 0.35, f - 0.35), 3)});')

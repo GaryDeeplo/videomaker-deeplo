@@ -43,3 +43,12 @@ par format pour 30 s de vidéo.
 - Aperçus numérotés : `brouillon.py <job> "<ce qui change>" [--rapide]` -> `renders/v<N>-<ce-qui-change>.mp4`, une ligne
   par version dans `work/journal.md` (retrouver à quelle version répond chaque retour). `--liste` pour les voir.
 - Livraison (`deliver.py --quality delivery`) : images vidéo extraites en PNG (pas de perte JPEG), plus lent mais plus net.
+
+## Finition de l'image (automatique)
+- Dérush (`build_cut.py`) : balance des blancs mesurée (la peau sert de référence quand un visage est là, sinon les
+  zones claires ; on corrige une dominante, pas une ambiance) + courbe douce ; `visual.lut` = LUT 3D de la marque
+  (`.cube`) ; `"visual": {"grade": false}` pour s'en passer. Petite source : blocs et bruit retirés avant
+  l'agrandissement, netteté CAS (sans halo). Clips HDR des montages sans paroles ramenés en SDR comme les rushs.
+- Master (`finalize.py`) : débandage, grain fin de luminance (`visual.grain`, 3 ; 0 = sans), x264 slow crf 16 ;
+  `deliver.py` rend en ProRes 422 HQ, donc un seul encodage avec pertes. Vidéo copiée sans finition :
+  `finalize.py <job> <rendu> --sans-finition`.

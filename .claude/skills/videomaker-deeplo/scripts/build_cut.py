@@ -22,7 +22,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from common import config, fail, ffmpeg_has, hdr_to_sdr, job_dir, out, probe, read_json, round_fps, sh, write_json
+from common import ROOT, config, fail, ffmpeg_has, hdr_to_sdr, job_dir, out, probe, read_json, round_fps, sh, write_json
 
 
 def main():
@@ -69,6 +69,12 @@ def main():
     n_fill = sum(1 for x in plan.get("fillers", []) if x.get("remove"))
     blinks = None
     wj = job / "work" / f"{a.slug}_words.json"
+    import raccords
+    en = raccords.energy(src)
+    all_words = read_json(wj)["words"] if wj.exists() else []
+    edges_moved = 0
+    if all_words and len(en):  # bords collés aux mots : recalés sur le creux de la voix (mots jamais rognés)
+        segs, edges_moved = raccords.refine(segs, all_words, en)
     if c["derush"].get("blinks", True) is not False and wj.exists():
         import blink
         if blink.available():
@@ -95,8 +101,9 @@ def main():
     if k < 1:
         scale = f",scale=-2:{int(round(sh_ * k / 2) * 2)}:flags={flags}"
     elif up:  # petite source (WhatsApp, 480p) : agrandie ici en lanczos + netteté douce, sinon le navigateur l'étire en flou
-        scale = f",scale=-2:{int(round(sh_ * k / 2) * 2)}:flags={flags},unsharp=5:5:{0.7 if k > 1.3 else 0.4}:5:5:0"
-        notes.append(f"source {sw}×{sh_} agrandie ×{k:.2f} (lanczos + netteté) ; zooms de caméra coupés")
+        from finition import restore_before_upscale, sharpen_after_upscale
+        scale = f",{restore_before_upscale()},scale=-2:{int(round(sh_ * k / 2) * 2)}:flags={flags},{sharpen_after_upscale(k)}"
+        notes.append(f"source {sw}×{sh_} nettoyée (blocs, bruit) puis agrandie ×{k:.2f} (lanczos + netteté CAS) ; zooms de caméra coupés")
     col = info.get("color") or {}
     if info.get("hdr"):  # après la mise à l'échelle : le tone mapping en flottant coûte cher en 4K
         if ffmpeg_has("zscale"):
@@ -112,6 +119,21 @@ def main():
         vpost.append(f"scale=in_color_matrix={mtx}:in_range={rng}:out_color_matrix=bt709:out_range=tv:flags={flags}")
         if mtx != "bt709" or rng != "tv":
             notes.append(f"couleurs {mtx}{' pleine plage' if rng == 'pc' else ''} ramenées en BT.709 limité")
+    grade_rep = None
+    if c["visual"].get("grade", "auto") not in (False, "non", "off"):  # balance des blancs mesurée + courbe douce (+ LUT de marque)
+        import finition
+        gains, grade_rep = finition.white_balance(src, segs, ",".join(vpost))
+        lut = c["visual"].get("lut")
+        lutp = None
+        if lut:
+            lutp = Path(lut) if Path(lut).is_absolute() else ROOT / lut
+            if not lutp.exists():
+                notes.append(f"LUT introuvable : {lut}")
+                lutp = None
+        g_ = finition.grade_chain(gains, lutp)
+        if g_:
+            vpost.append(g_)
+            notes.append(f"étalonnage : balance {grade_rep.get('balance')}, courbe douce" + (", LUT de marque" if lutp else ""))
     venc = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     if info.get("vfr"):  # filtre fps en dernier, pas seulement -r : chaque image retrouve sa place (d'après ffmpeg-skill, MIT)
         rate = round_fps(info.get("fps"), info.get("fps_nominal"))
@@ -121,16 +143,12 @@ def main():
     crf = a.crf if a.crf is not None else (10 if up and k > 1.1 else 12)  # intermédiaire : HyperFrames ré-encode derrière
 
     has_a = info["has_audio"]
-    vparts, aparts = [], []
+    vparts = []
     for n, (s, e) in enumerate(segs):
-        d = e - s
-        af = f"atrim=start={s}:end={e},asetpts=PTS-STARTPTS"
-        if d > 2 * f + 0.05:
-            af += f",afade=t=in:st=0:d={f},afade=t=out:st={d - f:.3f}:d={f}"
         vparts.append(f"[0:v]trim=start={s}:end={e},setpts=PTS-STARTPTS{scale}[v{n}]")
-        aparts.append(f"[0:a]{af}[a{n}]")
     n_ = len(segs)
     total = round(sum(e - s for s, e in segs), 3)
+    rt = raccords.room_tone(en, all_words) if has_a and len(en) else None  # fond de pièce sous les raccords
     vtail = f";[vc]{','.join(vpost)}[v]" if vpost else ";[vc]null[v]"
     fc = ";".join(vparts) + ";" + "".join(f"[v{i}]" for i in range(n_)) + f"concat=n={n_}:v=1:a=0[vc]{vtail}"
 
@@ -141,8 +159,13 @@ def main():
         if has_a:  # voix : chaîne de voice.py (coupe-bas, EQ, de-esser, compresseur) + loudnorm 2 passes linéaire, durée pile
             from voice import render_voice, voice_chain
             wav = tmp / "voix.wav"
-            render_voice(["-i", str(src)], ";".join(aparts) + ";" + "".join(f"[a{i}]" for i in range(n_))
-                         + f"concat=n={n_}:v=0:a=1,{voice_chain(a.denoise)}[pre]", wav, lufs, total)
+            from voice import loudness
+            l0 = loudness(src)
+            pre = f"volume={max(-12.0, min(18.0, -23.0 - l0)):.1f}dB," if l0 is not None else ""  # compresseur réglé pour -23 LUFS
+            render_voice(["-i", str(src)], raccords.audio_graph(segs, float(info["duration"]), rt=rt, total=total)
+                         + f";[vx]{pre}{voice_chain(a.denoise)}[pre]", wav, lufs, total)
+            notes.append("raccords : fondus enchaînés de 40 ms" + (", fond de pièce sous la voix" if rt is not None else "")
+                         + (f", {edges_moved} bord(s) recalé(s) sur le creux de la voix" if edges_moved else ""))
             ain = ["-i", str(wav)]
         else:  # rush sans son : piste muette
             ain = ["-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]

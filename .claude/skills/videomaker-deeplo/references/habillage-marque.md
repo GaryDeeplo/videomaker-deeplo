@@ -52,3 +52,9 @@ demande ponctuelle (« pour Noël », « juste celle-ci ») ne s'enregistre jama
 la demande du moment gagne toujours. Un retour qui vaut pour les prochaines vidéos (« jamais de rouge », « musique plus
 douce ») : propose `python .claude/skills/videomaker-deeplo/scripts/gouts.py add <client> "<ses mots>"` (`--from skill` pour une règle tirée de ses retours),
 seulement avec son accord. `gouts.py list|forget|restore|prompt` pour les relire ou les retirer.
+
+## Ouverture et fin (règles automatiques)
+- Pas de logo en ouverture : l'intro de marque n'est pas posée par défaut (la 1re image porte le sujet et la promesse) ;
+  `branding.introOuverture: true` pour la forcer (rapport `intro_ecartee`).
+- Fin courte : outro de marque de 2 s (`outroDuration`, 2,5 s au plus).
+- Contrôle : une image figée plus de 3 s est « à revoir » (`qa.py`).
