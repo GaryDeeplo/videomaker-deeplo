@@ -15,6 +15,6 @@
  "usage": "build_composition.py <job> <slug> --style impact  (config text.captionMaxWords: 2-3)",
  "source_job": null,
  "preview": null,
- "created": "2026-11-20",
+ "created": "2026-11-29",
  "uses": 0
 }

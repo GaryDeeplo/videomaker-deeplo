@@ -1,0 +1,21 @@
+{
+ "name": "kit-island",
+ "type": "component",
+ "title": "Dynamic Island",
+ "description": "L'île se déploie : paiement reçu, livraison ou minuteur.",
+ "when_to_use": "Paiement, livraison, compte à rebours.",
+ "tags": [
+  "iphone",
+  "island",
+  "kit",
+  "composant",
+  "creation"
+ ],
+ "files": [],
+ "usage": "panels.json : {\"type\": \"island\", \"word\": \"<mot dit>\", …} (references/composants-kit.md)",
+ "source_job": "2026-11-29-deeplo-vitrine-kit-a",
+ "preview": "preview.mp4",
+ "created": "2026-11-29",
+ "uses": 0,
+ "apercu_public": true
+}

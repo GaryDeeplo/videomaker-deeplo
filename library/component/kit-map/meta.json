@@ -1,0 +1,21 @@
+{
+ "name": "kit-map",
+ "type": "component",
+ "title": "Globe et comètes",
+ "description": "Globe qui tourne vers la zone, comètes, pays qui s'allument.",
+ "when_to_use": "Pays, international, zone desservie.",
+ "tags": [
+  "carte",
+  "globe",
+  "kit",
+  "composant",
+  "creation"
+ ],
+ "files": [],
+ "usage": "panels.json : {\"type\": \"map\", \"word\": \"<mot dit>\", …} (references/composants-kit.md)",
+ "source_job": "2026-11-29-deeplo-vitrine-kit-a",
+ "preview": "preview.mp4",
+ "created": "2026-11-29",
+ "uses": 0,
+ "apercu_public": true
+}

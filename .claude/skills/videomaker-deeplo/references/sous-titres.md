@@ -23,7 +23,7 @@ Scripts depuis la racine du projet : `PYTHONUTF8=1 python .claude/skills/videoma
 - `editorial` (immobilier / luxe, serif Didone) : `references/immobilier-luxe.md`. `seam` : automatique en écran partagé.
 - `geant` (tutos tech TikTok) : un seul mot énorme à la fois, en casse normale, les mots déjà dits du groupe en petit
   au-dessus ; `text.captionMaxWords` 4, `captionTopPct` ~68. Mot en escalier de syllabes (« IN- / CRO- / YABLE ») :
-  `text.syllabes: ["incroyable"]`.
+  `text.syllabes: ["incroyable"]`, seulement si la demande le précise (tic de template sinon).
 - `--emoji` (ou `text.captionEmoji: true`) : un emoji après les mots-clés (« gagnez » 🏆, « idée » 💡, « bravo » 👏…),
   un au plus par groupe et toutes les 4 s. Le dictionnaire est celui de `suggest_motions.py` (EMOJI).
 - Vidéos sans rush : mêmes styles et `--emoji` sur `build_scenes.py` (`--style boite` ou `text.captionStyle`), dans le

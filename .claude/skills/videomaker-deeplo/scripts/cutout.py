@@ -1,6 +1,7 @@
 """DÉTOURAGE DU SUJET : la personne découpée en vidéo transparente (WebM avec couche alpha), pour poser un titre géant
 DERRIÈRE elle (la personne passe devant le texte, comme dans les reels tendance). Tout en local : rembg + modèle
-u2net_human_seg (ou birefnet-portrait, plus fin et plus lent) déjà présents dans ~/.u2net, aucun service en ligne.
+u2net_human_seg (birefnet-portrait possible mais ~12 s par image) déjà présents dans ~/.u2net, aucun service en ligne.
+Masque affiné par filtre guidé à 1440 px, lissé selon le mouvement, contours décontaminés.
 
   python cutout.py <job> <video> --from S --dur D [--model u2net_human_seg] [--h 960]   # test : assets/cutout/<…>.webm
   build_composition.py <job> <slug> --derriere "MONTAGE AUTO" [--derriere-mot <mot dit>]   # usage normal
@@ -27,36 +28,75 @@ def vsize(src):
     return int(w), int(h)
 
 
-def person_matte(job, src, start, dur, height=960, model="u2net_human_seg"):
-    """-> chemin relatif assets/cutout/<…>.webm : le sujet seul (fond transparent), à la taille de la source réduite."""
+def _box(x, r):
+    import cv2
+    return cv2.boxFilter(x, -1, (2 * r + 1, 2 * r + 1), borderType=cv2.BORDER_REFLECT)
+
+
+def guided(I, p, r, eps):
+    """Filtre guidé (He et al.) : le masque grossier suit les vrais bords de l'image (cheveux, épaules, doigts)."""
+    mI, mp = _box(I, r), _box(p, r)
+    a = (_box(I * p, r) - mI * mp) / (_box(I * I, r) - mI * mI + eps)
+    b = mp - a * mI
+    return _box(a, r) * I + _box(b, r)
+
+
+def decontaminate(f, a):
+    """Bords semi-transparents : la couleur du fond qui « bave » dans le contour est remplacée par celle du sujet voisin
+    (plus de liseré clair ou coloré autour de la personne posée sur un autre fond)."""
+    import cv2
+    solid = (a > 0.96).astype(np.float32)
+    k = max(3, int(round(f.shape[0] * 0.006)) | 1)
+    num = cv2.GaussianBlur(f.astype(np.float32) * solid[..., None], (0, 0), k)
+    den = cv2.GaussianBlur(solid, (0, 0), k)[..., None]
+    fg = num / np.maximum(den, 1e-4)
+    w = np.clip((1 - a) * 1.6, 0, 1)[..., None] * (den > 0.02)  # plus le bord est transparent, plus on corrige
+    w = np.where((a > 0.01)[..., None], w, 0)
+    return np.clip(f * (1 - w) + fg * w, 0, 255).astype(np.uint8)
+
+
+def person_matte(job, src, start, dur, height=1440, model="u2net_human_seg"):
+    """-> chemin relatif assets/cutout/<…>.webm : le sujet seul (fond transparent). Masque du modèle affiné par un filtre
+    guidé à la taille de sortie (bords des cheveux), lissé dans le temps selon le mouvement (pas de traîne), contours
+    décontaminés (pas de liseré), légèrement resserré (le fond ne déborde pas)."""
     import cv2
     from rembg import new_session, remove
-    key = hashlib.md5(f"{src}|{start:.3f}|{dur:.3f}|{height}|{model}".encode()).hexdigest()[:10]
+    key = hashlib.md5(f"{src}|{start:.3f}|{dur:.3f}|{height}|{model}|v3".encode()).hexdigest()[:10]
     d = job / "assets" / "cutout"
     d.mkdir(parents=True, exist_ok=True)
     dst = d / f"{Path(src).stem[:20]}-{key}.webm"
     if dst.exists():
         return f"assets/cutout/{dst.name}"
     sw, sh = vsize(src)
-    H = height - height % 2
+    H = min(height, sh)
+    H -= H % 2
     W = round(sw * H / sh / 2) * 2
-    p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src), "-vf", f"fps={FPS},scale={W}:{H}",
-                        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
+    p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}", "-i", str(src), "-vf",
+                        f"fps={FPS},scale={W}:{H}:flags=lanczos", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
     n = len(p.stdout) // (W * H * 3)
     frames = np.frombuffer(p.stdout[:n * W * H * 3], np.uint8).reshape(n, H, W, 3)
     sess = new_session(model)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                            "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", "-b:v", "0", "-crf", "30", "-deadline", "good",
-                            "-cpu-used", "4", str(dst)], stdin=subprocess.PIPE)
-    prev = None
-    small = (max(2, W // 2), max(2, H // 2))
+                            "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", "-b:v", "0", "-crf", "22", "-deadline", "good",
+                            "-cpu-used", "4", "-row-mt", "1", str(dst)], stdin=subprocess.PIPE)
+    prev, prev_g = None, None
+    small = (max(2, round(W * 512 / H / 2) * 2), 512) if H > 512 else (W, H)  # le modèle travaille en ~320 px : inutile d'aller plus haut
+    r = max(3, round(H * 0.003))  # rayon court + eps petit : le bord colle à l'image sans s'étaler (pas de halo)
     for f in frames:
-        m = remove(cv2.resize(f, small), session=sess, only_mask=True)  # masque 0-255 à demi-taille (plus rapide)
+        m = remove(cv2.resize(f, small, interpolation=cv2.INTER_AREA), session=sess, only_mask=True)
         m = cv2.resize(np.asarray(m), (W, H), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255
-        m = cv2.GaussianBlur(m, (0, 0), 1.2)
-        prev = m if prev is None else 0.6 * m + 0.4 * prev  # lissage dans le temps : pas de bords qui tremblent
-        a = np.clip((prev - 0.15) / 0.7, 0, 1)  # bord net mais doux
-        rgba = np.dstack([f, (a * 255).astype(np.uint8)])
+        g = cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).astype(np.float32) / 255
+        q = np.clip(guided(g, m, r, 1e-4), 0, 1)
+        if prev is None:
+            cur = q
+        else:  # lissage dans le temps : fort à l'arrêt (bords stables), faible quand ça bouge (pas de traîne)
+            band = (m > 0.05) & (m < 0.95)
+            mv = float(np.abs(g - prev_g)[band].mean()) if band.any() else 0.0
+            k = float(np.clip(0.5 - mv * 12, 0.1, 0.5))
+            cur = k * prev + (1 - k) * q
+        prev, prev_g = cur, g
+        a = np.clip((cur - 0.25) / 0.55, 0, 1)  # bord resserré d'un rien : le fond ne déborde pas
+        rgba = np.dstack([decontaminate(f, a), (a * 255).astype(np.uint8)])
         enc.stdin.write(rgba.tobytes())
     enc.stdin.close()
     enc.wait()
@@ -90,7 +130,7 @@ def main():
     ap.add_argument("--from", dest="start", type=float, default=0.0)
     ap.add_argument("--dur", type=float, default=2.5)
     ap.add_argument("--model", default="u2net_human_seg")
-    ap.add_argument("--h", type=int, default=960)
+    ap.add_argument("--h", type=int, default=1440)
     a = ap.parse_args()
     job = job_dir(a.job)
     src = Path(a.video) if Path(a.video).is_absolute() else job / a.video

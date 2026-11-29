@@ -118,8 +118,9 @@ def suggest(ws, lo, hi, hook_end, per_min, gap, H, W):
             raw.append({**base, "block": "bouton-cta", "score": 5, "vars": {"label": label, "sub": "", "top": 40},
                         "why": f"appel à l'action dit : « {w['w']} » (sous-texte réel : lien en bio, site…)"})
         elif k in FOLLOW or nxt.startswith("nous") and k in ("suivez", "abonnez"):
-            raw.append({**base, "block": "suivre", "score": 5, "vars": {"name": "", "handle": "", "top": 40},
-                        "why": "invitation à s'abonner (nom et @compte RÉELS à remplir)"})
+            raw.append({**base, "block": "bouton-cta", "score": 4, "vars": {"label": "Abonne-toi", "sub": "", "top": 40},
+                        "why": "invitation à s'abonner, montrée comme elle est dite (la fausse carte « Suivre / Abonné » "
+                               "est un tic de template : seulement si la demande la précise)"})
         elif k in EMOJI:
             raw.append({**base, "block": "lottie", "name": EMOJI[k], "score": 2, "dur": 1.6,
                         "vars": {"x": 74, "y": 26, "size": 26}, "why": f"« {w['w']} » -> emoji {EMOJI[k]}"})

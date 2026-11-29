@@ -41,7 +41,7 @@ l'élément dans le sommaire et lance sa démo dans un téléphone. `work/<slug>
 | `traverse` | « zoom-through cut » : zoom flou à travers l'image, posé sur la coupe du dérush la plus proche (≤ 1,2 s) | 0,5 s | — |
 
 - `vertigo`, `cadre` et `contour` détourent la personne en local (`cutout.py`, ~20 s de calcul par seconde d'effet,
-  mis en cache) : un par idée forte, pas plus d'un toutes les 5 s. Rien pendant le catalogue (écarté, dit dans le rapport).
+  mis en cache ; masque affiné en 1440 px par filtre guidé, contours décontaminés, ombre de contact sur le cadre) : un par idée forte, pas plus d'un toutes les 5 s. Rien pendant le catalogue (écarté, dit dans le rapport).
 - Un bruitage whoosh part avec `vertigo`, `cadre` et `traverse`.
 - `titre` (facultatif) : le nom de l'effet en pastille en haut pendant l'effet (démo, tuto « comment je fais »).
 - Regarde le snapshot au milieu de chaque effet : le contour doit suivre la personne, et le cadre doit laisser

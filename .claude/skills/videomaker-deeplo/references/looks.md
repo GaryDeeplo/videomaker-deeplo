@@ -7,11 +7,11 @@ ligne de commande sont gardées dans `work/<slug>_build.json` et rejouées à la
 Un mot énorme à la fois, cartes au milieu sur la vidéo floutée, retour au visage net entre deux cartes.
 ```json
 {"visual": {"layout": "cards", "panelTheme": "glass", "cardsBlur": true, "cardsMax": 4},
- "text": {"captionStyle": "geant", "captionTopPct": 68, "syllabes": ["<mot fort dit>"]}}
+ "text": {"captionStyle": "geant", "captionTopPct": 68}}
 ```
 `build_composition.py <job> <slug> --mode captions` ; temps forts dans `work/<slug>_panels.json` (title avec kicker,
-icons, image d'une vraie capture `fit: contain`, search, steps, check, face) ; fin : bloc `suivre` (vrai compte) sur un
-passage `face`. `panelTheme: "light"` pour des cartes blanches.
+icons, image d'une vraie capture `fit: contain`, search, steps, check, face) ; fin : l'appel à l'action dit et montré
+(`bouton-cta` ou `commente-mot`) sur un passage `face`. `panelTheme: "light"` pour des cartes blanches.
 
 ## Luxe éditorial (immobilier, hôtellerie : références `exemple-279`, `exemple-279_002`)
 Sous-titres sans fine + mot fort en serif, mots géants dans le décor, blocs en verre, barre de progression.
@@ -47,3 +47,13 @@ Visage plein écran, sous-titres `pop`, `boite` ou `minimal` selon le ton, plans
 `scripts/polices.py apply <job> <paire>` (écrit `visual.fontFamily`, `fontFile`, `titleFont`). Polices Google sous
 licence libre (OFL), téléchargées une fois avec leur licence dans `vendor/fonts/google/` ; `polices.py get --famille
 "<nom>"` pour une autre police Google. La charte du client gagne toujours.
+
+## Tics bannis par défaut (ils signent le template)
+Une marque (`brand.json`) ou une demande précise peut les réactiver ; sinon, jamais posés ni proposés :
+- étiquette en capitales machine à écrire + mot d'accent en serif italique : seulement dans les looks éditoriaux
+  (sous-titres `editorial` ou `"visual": {"editorialAccents": true}`) ; ailleurs, étiquette dans la police de la marque
+  (650, 30 px) et accent en couleur ;
+- fausse carte « Suivre / Abonné » en fin de vidéo (bloc `suivre`) : l'appel à l'action est dit et montré ;
+- emojis du système dans les sous-titres et les cartes : emojis animés Noto (`lottie`) ou rien (`--emoji` seulement
+  si demandé) ;
+- mot en escalier de syllabes (`text.syllabes`) : seulement si la demande le précise.

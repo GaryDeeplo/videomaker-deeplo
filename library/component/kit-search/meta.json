@@ -1,0 +1,21 @@
+{
+ "name": "kit-search",
+ "type": "component",
+ "title": "Recherche avec suggestions",
+ "description": "Suggestions filtrées à chaque lettre, clic, page de résultats.",
+ "when_to_use": "Être trouvé, référencement, recherche Google.",
+ "tags": [
+  "recherche",
+  "web",
+  "kit",
+  "composant",
+  "creation"
+ ],
+ "files": [],
+ "usage": "panels.json : {\"type\": \"search\", \"word\": \"<mot dit>\", …} (references/composants-kit.md)",
+ "source_job": "2026-11-29-deeplo-vitrine-kit-a",
+ "preview": "preview.mp4",
+ "created": "2026-11-29",
+ "uses": 0,
+ "apercu_public": true
+}

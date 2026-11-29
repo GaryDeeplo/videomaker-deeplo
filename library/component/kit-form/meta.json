@@ -1,0 +1,20 @@
+{
+ "name": "kit-form",
+ "type": "component",
+ "title": "Formulaire rempli au curseur",
+ "description": "Champs remplis (focus, frappe, coche), bouton chargement puis succès.",
+ "when_to_use": "Inscription, demande de devis, réservation.",
+ "tags": [
+  "formulaire",
+  "web",
+  "kit",
+  "composant",
+  "creation"
+ ],
+ "files": [],
+ "usage": "panels.json : {\"type\": \"form\", \"word\": \"<mot dit>\", …} (references/composants-kit.md)",
+ "source_job": null,
+ "preview": null,
+ "created": "2026-11-29",
+ "uses": 0
+}

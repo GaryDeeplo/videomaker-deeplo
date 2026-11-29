@@ -307,7 +307,8 @@ def effets(job, cfg, words, segments, dur, W, H, T0, cut, src, focusX, accent, a
                             f'style="-webkit-mask-image:url({mask});mask-image:url({mask})"></div>')
             out_html.append(f'        <div class="clip fxo" id="fxf{i}" data-start="{st}" data-duration="{d}" data-track-index="{TR + 4}">'
                             f'<div class="fxr" style="left:{fx0}px;top:{fy0}px;width:{fw}px;height:{fy1 - fy0}px;border-radius:{r}px"></div></div>')
-            out_html.append(vid)
+            sh_ = f'filter: drop-shadow(0 {round(H * 0.012)}px {round(H * 0.022)}px rgba(0,0,0,.5))'  # ombre de contact sur le cadre
+            out_html.append(vid.replace('class="fxw"', f'class="fxw" style="{sh_}"', 1))
             out_html.append(f'        <div class="clip fxo" id="fxu{i}" data-start="{st}" data-duration="{d}" data-track-index="{TR + 6}" data-layout-ignore>'
                             f'<div style="position:absolute;left:{fx0}px;top:{fy0}px;width:{fw}px;height:{fy1 - fy0}px">'
                             f'<div class="fxi" style="font-size:{ic}px">{icons}</div>{handle}</div></div>')

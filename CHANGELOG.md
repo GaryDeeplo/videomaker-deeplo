@@ -3,6 +3,12 @@
 Chaque section « ## <version> » liste ce qui a changé. L'accueil du skill prévient quand une version plus récente est
 publiée ; « mets à jour le skill » lance `python .claude/skills/videomaker-deeplo/scripts/update.py install`.
 
+## 2026.11.29.2
+- 13 composants animés « niveau création » refaits de zéro sur un kit commun (caméra qui vit dans le composant, profondeur, curseur scénarisé avec survol et clic, chiffres qui roulent chiffre par chiffre, reflet, données denses) : agenda, timeline de montage, kanban, revenus en direct, tableau de bord KPI, conversation iPhone, notifications, Dynamic Island, formulaire, recherche avec suggestions, to-do, globe avec comètes, schéma d'intégrations. Ils remplacent les anciennes maquettes du même nom (references/composants-kit.md).
+- Détourage plus net (masque affiné en haute définition, contours sans liseré, pas de traîne) et ombre de contact sur le frame break.
+- Tics de template bannis par défaut : étiquette mono + mot en serif italique hors looks éditoriaux, fausse carte « Suivre / Abonné », emojis du système et syllabes empilées plus jamais proposés d'office.
+- Bibliothèque : les 13 composants avec aperçus, aperçus des sous-titres et des accroches refaits avec le nouveau rendu.
+
 ## 2026.11.29
 Grande passe qualité « niveau monteur pro », d'après un audit de 5 spécialistes (animation, typographie, image, son, direction artistique).
 - Défauts visibles corrigés : la police par défaut est enfin chargée (Inter sortait en Arial), plus de faux gras, le mot dit change de couleur sans grossir (plus d'espaces mangées), les mots-outils (« de », « on », « qui ») ne sont plus jamais seuls en géant ni surlignés, ombre courte et propre, chiffres alignés, espaces fines et apostrophes typographiques, couvertures sans coupe dans un montant ; la QA bloque les textes d'exemple restés tels quels.

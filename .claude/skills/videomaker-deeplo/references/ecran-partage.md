@@ -100,3 +100,6 @@ Un temps fort sur deux devrait montrer quelque chose : picto, vraie photo ou vid
 - Cartes : visual.panelTheme "glass" (layout cards, + cardsBlur) = cartes en verre dépoli ; "side": "left" | "right" sur un temps fort la pose d'un côté, tournée en 3D. Entrées variées (pivot, rideau, zoom) à tour de rôle, sortie dans l'autre sens, dérive au repos.
 - Temps forts : "word" peut être une suite de mots ; un mot introuvable est signalé dans le rapport (pose: false) : corrige le mot.
 - stat : "from": 12 (compte de 12 à value), "style": "glass" (chiffre en dégradé), "dim": "3 ha" (cote fléchée) ; le chiffre tient toujours sur une ligne.
+
+Composants animés « niveau création » (calendar, timeline, kanban, revenue, kpi, chat, notifs, island, form, search,
+todo, map, beam) : references/composants-kit.md. Ils remplacent les anciennes maquettes du même nom.

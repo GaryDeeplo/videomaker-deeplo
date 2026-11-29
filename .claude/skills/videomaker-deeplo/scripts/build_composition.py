@@ -1141,8 +1141,10 @@ def main():
             n_cards = sum(1 for r_ in rep0 if r_.get("a") is not None and r_["type"] != "face")
             # visage flouté 30 % du temps au plus (au-delà, la personne disparaît derrière les cartes : preset CapCut)
             mx = min(float(vis.get("cardsMax", 3.0)), max(1.5, float(vis.get("blurShare", 0.3)) * dur / max(1, n_cards)))
-            beats = list(beats) + [{"type": "face", "_t": r_["a"] + mx, "_auto": True} for r_ in rep0
-                                   if r_.get("a") is not None and r_["type"] != "face" and r_["duree"] > mx + 0.6]
+            import kit
+            lim = lambda r_: max(mx, 3.2) if kit.lookup(r_["type"]) else mx  # noqa: E731  (un composant du kit a besoin de ~3 s)
+            beats = list(beats) + [{"type": "face", "_t": r_["a"] + lim(r_), "_auto": True} for r_ in rep0
+                                   if r_.get("a") is not None and r_["type"] != "face" and r_["duree"] > lim(r_) + 0.6]
         panel_html, pjs, panel_rep, layers = pn.nodes(job, beats, cw, dur, T0, W, PH, vis, theme=theme, origin=(0, blur_off))
         panel_html += "\n" + "\n".join(layers)
         tw += pjs
@@ -1151,6 +1153,13 @@ def main():
         base_css = (pn.css_glass(W, PH, family, vis) if theme == "glass" else
                     pn.css_light(W, PH, family, vis, cards=cards) if theme != "dark" else pn.css(W, PH, family, vis))
         kbox = "" if style in ("bulle", "souligne") else f".cap .w.k {{ background: {accent}; color: {hook_ink}; padding: 0 .2em; border-radius: .14em; font-size: 1em; }}"
+        if not (style == "editorial" or vis.get("editorialAccents")):  # tic banni hors looks éditoriaux : étiquette mono + mot en serif italique
+            u_ = W / 1080
+            base_css += f"""
+  .kick, .tag, .chead, .ihead, .cap2 {{ font-family: '{family}', 'Inter', sans-serif !important; font-weight: 650 !important; letter-spacing: .06em !important; }}
+  .kick {{ font-size: {round(30 * u_)}px !important; }}
+  .tag, .chead, .ihead {{ font-size: {round(28 * u_)}px !important; }}
+  .ttl .it, .lbl {{ font-family: inherit !important; font-style: normal !important; font-weight: inherit !important; letter-spacing: inherit !important; }}"""
         split_css = base_css if cards else base_css + f"""
   .zw {{ inset: auto; left: 0; top: {PH}px; width: {W}px; height: {H - PH}px; }}
   #a-roll {{ height: {H - PH}px; object-fit: cover; object-position: {vis["focusX"]}% 32%; }}

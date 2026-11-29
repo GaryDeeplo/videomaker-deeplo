@@ -1,0 +1,21 @@
+{
+ "name": "kit-kpi",
+ "type": "component",
+ "title": "Tableau de bord KPI",
+ "description": "3 cartes KPI, sparklines, barres, rapprochement sur la barre clé.",
+ "when_to_use": "Statistiques, croissance, résultats d'une campagne.",
+ "tags": [
+  "kpi",
+  "dashboard",
+  "kit",
+  "composant",
+  "creation"
+ ],
+ "files": [],
+ "usage": "panels.json : {\"type\": \"kpi\", \"word\": \"<mot dit>\", …} (references/composants-kit.md)",
+ "source_job": "2026-11-29-deeplo-vitrine-kit-a",
+ "preview": "preview.mp4",
+ "created": "2026-11-29",
+ "uses": 0,
+ "apercu_public": true
+}

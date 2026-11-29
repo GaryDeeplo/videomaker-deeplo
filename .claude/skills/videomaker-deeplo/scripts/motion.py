@@ -65,8 +65,11 @@ SWAP = [
 def apply(page, vis):
     """Page HTML -> même page avec les courbes de la marque (prélude après GSAP + courbes génériques remplacées).
     visual.motionSystem: false pour garder les courbes d'origine."""
-    if vis.get("motionSystem") is False or "d.out" in page:
+    if "courbes de la marque (motion.py" in page:  # déjà posé (les composants du kit écrivent eux-mêmes « d.out »)
         return page
+    if vis.get("motionSystem") is False:  # courbes d'origine, mais les composants du kit ont besoin des d.* : prélude seul
+        m = re.search(r'<script src="[^"]*gsap[^"]*"></script>', page)
+        return page[:m.end()] + chr(10) + prelude(vis.get("motionStyle", "punchy")) + page[m.end():] if m else page
     m = re.search(r'<script src="[^"]*gsap[^"]*"></script>', page)
     if not m:
         return page

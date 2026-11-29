@@ -11,9 +11,9 @@
   "tuto"
  ],
  "files": [],
- "usage": "\"text\": {\"captionStyle\": \"geant\", \"captionTopPct\": 68, \"syllabes\": [\"automatisé\"]}",
+ "usage": "\"text\": {\"captionStyle\": \"geant\", \"captionTopPct\": 68}",
  "source_job": null,
  "preview": null,
- "created": "2026-11-26",
+ "created": "2026-11-29",
  "uses": 0
 }

@@ -4,7 +4,8 @@ horloge. Même JSON que les autres temps forts (work/<slug>_panels.json), posés
   {"type": "map", "word": "…", "title": "…", "countries": ["France", "Belgique", "Suisse", "Canada"], "from": "France",
    "zoom": true, "label": "créateurs francophones", "notes": [{"text": "Résultats", "sub": "…"}]}
       (fond de carte Natural Earth via world-atlas, ISC ; noms en français ou en anglais ; arcs depuis "from")
-  {"type": "calendar", "word": "…", "month": 10, "year": 2026, "marks": [5, 12, 19, 26], "title": "chaque semaine.", "cards": ["Méthode · Septembre"]}
+  {"type": "calendar", "word": "…", "month": 10, "year": 2026, "marks": [5, 12, 19, 26], "title": "chaque semaine.", "event": "Tournage · 9h",
+   "unit": "tournages ce mois-ci"}   (kit.py, niveau création ; "niveau": "propre" pour l'ancienne grille)
   {"type": "timeline", "word": "…", "title": "Ce montage entier", "tracks": 4, "label": "monté par Claude"}   (pistes qui se remplissent)
   {"type": "invoice", "word": "…", "title": "Spot produit", "ref": "Devis n° 2026-118", "items": [{"label": "Tournage · 1 jour", "value": 1850}, …], "total_label": "TOTAL HT",
    "currency": "€", "stamp": "ACCEPTÉ"}   (total qui monte ; "total" pour l'imposer)
@@ -125,6 +126,9 @@ def beat(job, typ, b, sid, s0, d, W, ph, u):
                       f'duration: {round(min(1.2, d * 0.35), 2)}, ease: "power3.inOut", immediateRender: false }}, {round(ta + 0.3, 3)});')
         bj.append(f'  tl.fromTo("#{sid} .mlab, #{sid} .mnote", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.35, stagger: 0.15, ease: "power2.out", '
                   f'immediateRender: false }}, {round(ta + 0.5, 3)});')
+    elif typ == "calendar" and b.get("niveau", "creation") != "propre":  # kit niveau création (kit.py)
+        import kit
+        return kit.calendar(b, sid, s0, d, W, ph, u, esc)
     elif typ == "calendar":
         import calendar as cal
         mo, yr = int(b.get("month", 10)), int(b.get("year", 2026))
@@ -239,6 +243,11 @@ def beat(job, typ, b, sid, s0, d, W, ph, u):
 
 
 def css(W, ph, acc, on_acc):
+    import kit
+    return _css(W, ph, acc, on_acc) + kit.css(W, ph, acc, on_acc)
+
+
+def _css(W, ph, acc, on_acc):
     u = W / 1080
     mono = "'IBM Plex Mono', monospace"
     return f"""

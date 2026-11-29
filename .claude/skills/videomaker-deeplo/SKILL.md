@@ -89,10 +89,11 @@ fichier quand le sujet arrive, pas avant.
      lieux et distances -> carte (`map`, pays qui s'allume) + chrono (`clock`) ; prix, fourchettes, chiffres ->
      compteurs (`stat`, bruitage de caisse sur les €), palettes (`flap`), calcul en étapes (`steps`), devis
      (`invoice`) ; avantages, ambiance, comparaison -> pictos qui tombent (`icons`), liste cochée (`check`), titre
-     (`title`) ; émotion (« magique », « incroyable ») -> emoji animé (`lottie`, aussi sur un passage `face`), mot en
-     escalier (`text.syllabes`) ; outil, appli, site -> vraie capture d'écran (`image` + `fit: contain`) ; ambiance ->
+     (`title`) ; émotion (« magique », « incroyable ») -> emoji animé (`lottie`, aussi sur un passage `face`) ; outil, appli, site -> vraie capture d'écran (`image` + `fit: contain`) ; ambiance ->
      images libres en carte (toujours présentées comme illustration) ; sujet visuel -> accroche dessinée ; fin ->
-     carte `suivre` (vrai compte).
+     appel à l'action dit et montré (`bouton-cta`, `commente-mot`). Jamais proposés d'office (tics de template, posés
+     seulement si la demande les précise) : carte « Suivre / Abonné », mot en escalier de syllabes, emojis du système,
+     étiquette mono + mot en serif italique hors looks éditoriaux (references/looks.md).
      Quand le look part sur les mots dynamiques (qui coupent les sous-titres), elle propose aussi
      **« sous-titres complets en plus »** (recommandée si la vidéo sera surtout vue sans le son : LinkedIn, public
      pro). Si `pack.py choose` hésite vraiment entre deux packs, ajoute à cette série une question simple « Quel
@@ -112,7 +113,7 @@ fichier quand le sujet arrive, pas avant.
    | objectif « vendre » | accroche sur le bénéfice, bloc `bouton-cta` ou `tarif` sur l'offre (vraie), fin sur l'appel à l'action |
    | objectif « recruter » | modèle recrutement, bandeau nom, appel « postulez » ; « informer » : sobre, `etapes` / `points` |
    | public « pros » | vouvoiement dans le post, style `minimal` ou `duo` ; « particuliers » : tutoiement possible si la marque le fait |
-   | ton dynamique | musique upbeat / energetic, style `boite` ou `impact`, plans de coupe, emojis, zooms |
+   | ton dynamique | musique upbeat / energetic, style `boite` ou `impact`, plans de coupe, emojis animés (Lottie), zooms |
    | ton chaleureux | musique acoustic, style `pop`, plans de coupe doux ; « haut de gamme » : cinematic / ambient, `minimal`, pas d'emoji |
    | ton sobre | musique inspiring basse ou aucune, `minimal`, pas d'emoji ni de sticker |
    | cta | outro (`info`), texte du post (`cta`), bloc `bouton-cta` en fin de vidéo |
@@ -147,6 +148,7 @@ fichier quand le sujet arrive, pas avant.
 | Le client va filmer lui-même | guide de tournage | `guide.py` (à lui envoyer AVANT) | references/guide-tournage.md |
 | Rush face caméra, interview courte | rush -> reel | `transcribe.py` | references/derush.md |
 | Rush où l'on parle, rendu « expert » | écran partagé | `--layout split` + `panels.json` | references/ecran-partage.md |
+| Composants animés niveau création (agenda, montage, kanban, revenus, KPI, chat, notifs, formulaire, recherche, to-do, globe, intégrations) | temps forts du kit | `panels.json` | references/composants-kit.md |
 | Rush plein écran, mot géant derrière la personne | mots dynamiques | `build_composition.py --mots` | references/mots-dynamiques.md |
 | Rush où l'on énumère (« N trucs que… »), effets vertigo / cadre / contour / traverse | catalogue / effets | `work/<slug>_catalogue.json`, `work/<slug>_effets.json` | references/catalogue-effets.md |
 | Bien immobilier, ton luxe | immobilier / luxe | sous-titres `editorial` + blocs en verre | references/immobilier-luxe.md |

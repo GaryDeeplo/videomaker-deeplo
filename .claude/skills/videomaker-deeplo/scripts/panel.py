@@ -903,7 +903,9 @@ def nodes(job, beats, words, dur, T0, W, ph, vis, theme="dark", origin=(0, 0)):
         tag = f'<div class="tag">{esc(b["tag"])}</div>' if b.get("tag") else ""
         kick = esc(b.get("kicker", ""))
         inner, bj = "", []
-        if typ == "title":
+        if typ != "title" and b.get("niveau", "creation") != "propre" and __import__("kit").lookup(typ):  # composants du kit d'abord
+            inner, bj = ui_beat(job, typ, b, sid, s0, d, W, ph - (round(128 * u) if has_list else 0))
+        elif typ == "title":
             big = icon(b["icon"]) if b.get("icon") else ""
             tico = f'<span class="tico">{big}</span>' if big and cardlike else ""  # cartes : l'icône dans la carte, devant le titre
             inner = (f'<div class="ttl">' + (f'<div class="kick">{kick}</div>' if kick else "") + f'{tico}{title_words(b.get("text", ""))}</div>'
@@ -1038,7 +1040,7 @@ def nodes(job, beats, words, dur, T0, W, ph, vis, theme="dark", origin=(0, 0)):
                 tj = round(s0 + 0.15 + j * span, 3)
                 bj.append(f'  tl.fromTo("#{sid} .c{j}", {{ opacity: 0, y: -{round(120*u)}, rotation: {(-12, 10, -6, 8, -10, 6)[j]} }}, {{ opacity: 1, y: 0, rotation: 0, '
                           f'duration: 0.7, ease: "bounce.out", immediateRender: false }}, {tj});')
-        elif typ in UI_TYPES:
+        elif typ in UI_TYPES or __import__("kit").lookup(typ):
             if typ == "palette" and not b.get("colors"):
                 b = {**b, "colors": [c for c in (vis.get("bgColor"), vis.get("inkColor"), vis.get("accentColor"), vis.get("panelAccent"))
                                      if c][:5], "font": b.get("font") or vis.get("fontFamily", "")}
@@ -1148,6 +1150,10 @@ def _cls_at(sel, cls, on, at):
 def ui_beat(job, typ, b, sid, s0, d, W, ph):
     """Maquettes d'interface animées -> (html, lignes JS). ph : hauteur utile (sous l'en-tête de liste s'il y en a un)."""
     u = W / 1080
+    import kit
+    fn = kit.lookup(typ)
+    if fn and b.get("niveau", "creation") != "propre":  # composants « niveau création » (kit.py et scripts/kit_*.py)
+        return fn(b, sid, s0, d, W, ph, u, esc)
     import objets
     if typ in objets.TYPES:  # carte du monde, calendrier, timeline, devis, revenus, horloge
         return objets.beat(job, typ, b, sid, s0, d, W, ph, u)

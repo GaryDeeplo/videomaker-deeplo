@@ -1,0 +1,21 @@
+{
+ "name": "kit-calendar",
+ "type": "component",
+ "title": "Agenda qui se remplit",
+ "description": "Agenda dense, curseur qui crée l'événement, jours suivants reliés, compteur qui roule.",
+ "when_to_use": "Régularité, planning, rendez-vous, « chaque semaine ».",
+ "tags": [
+  "agenda",
+  "calendrier",
+  "kit",
+  "composant",
+  "creation"
+ ],
+ "files": [],
+ "usage": "panels.json : {\"type\": \"calendar\", \"word\": \"<mot dit>\", …} (references/composants-kit.md)",
+ "source_job": "2026-11-29-deeplo-vitrine-kit-a",
+ "preview": "preview.mp4",
+ "created": "2026-11-29",
+ "uses": 0,
+ "apercu_public": true
+}
