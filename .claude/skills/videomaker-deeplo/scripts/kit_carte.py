@@ -395,7 +395,8 @@ def map_(b, sid, s0, d, W, ph, u, esc):
     stars = _stars(rng, CW, CH, 90, u)
     title = f'<div class="kc2-ttl">{_words(b["title"], esc, "kc2-w")}</div>' if b.get("title") else "<div></div>"
     N = len(order)
-    chip = (f'<div class="kc2-chip">{roll_html(N, "kc-roll kc2-roll")}<span>{esc(b.get("unit", "pays"))}</span></div>' if N else "")
+    show_n = N >= 2 or "unit" in b  # « 1 pays » ne dit rien : compteur seulement à partir de 2 (ou unité demandée)
+    chip = (f'<div class="kc2-chip">{roll_html(N, "kc-roll kc2-roll")}<span>{esc(b.get("unit", "pays"))}</span></div>' if N and show_n else "")
     cap = f'<div class="kc2-cap" style="bottom:{(round(96 * u) if notes else 0) + round(30 * u)}px">{_words(b["label"], esc, "kc2-w")}</div>' if b.get("label") else ""
     nts = ("<div class=\"kc2-notes\">" + "".join(f'<div class="kc2-note n{j}"><b>{esc(n_["text"])}</b>' + (f'<small>{esc(n_["sub"])}</small>' if n_.get("sub") else "")
                                              + '</div>' for j, n_ in enumerate(notes)) + "</div>") if notes else ""
@@ -456,7 +457,7 @@ def map_(b, sid, s0, d, W, ph, u, esc):
             reps = max(0, int((end - t0) / 1.2) - 1)
             js.append(f'  tl.fromTo("{S} .kc2-rg.q{j}{"b" if k_ else ""}", {{ scale: 0.4, opacity: 0.85, svgOrigin: "0 0" }}, {{ scale: 2.4, opacity: 0, svgOrigin: "0 0", '
                       f'duration: 1.2, ease: "d.out", repeat: {reps}, immediateRender: false }}, {t0});')
-    if N:
+    if N and show_n:
         js += _step_count(f"{S} .kc2-chip", arrive, N)
         js.append(tw(f"{S} .kc2-chip", "scale: 1", "scale: 1.08, duration: 0.14, yoyo: true, repeat: 1, ease: 'd.inOut'", arrive[-1]))
     # 3. agir : zoom, temps 2 (traits et points gardent leur épaisseur à l'écran)

@@ -172,6 +172,7 @@ EMOJI_CHAR = {"valide": "✅", "coeur": "❤️", "etoile": "⭐", "pouce": "�
               "cible": "🎯", "feu": "🔥", "fete": "🎉"}
 NBSP = chr(160)  # espace insécable
 EDITORIAL_INK = "#F4EAD5"  # ivoire du mot fort (style « editorial ») ; text.editorialColor pour une autre teinte
+EDITORIAL_FONT = "Bodoni Moda"  # serif du mot fort ; la police des titres de la paire choisie (polices.py) la remplace
 STYLES = ["pop", "karaoke", "minimal", "boite", "impact", "duo", "seam", "mono", "bulle", "souligne", "geant", "editorial"]
 
 
@@ -290,22 +291,25 @@ def caption_spans(words, style, use_emoji, st, last_emo, syl=(), fit=None):
     if style == "geant":  # un seul mot géant à la fois ; les mots déjà dits du groupe en petit au-dessus
         small = " ".join(f'<span class="s">{esc(w["w"])}</span>' for w in words)
 
-        def big_of(w):
+        def lead(i):  # les mots du groupe dits avant le géant, en petit sur une seule ligne calée sur lui
+            return f'<span class="ld">{" ".join(esc(x["w"]) for x in words[:i])}</span>' if i else ""
+
+        def big_of(w, i):
             core = re.sub(r"[^\w'-]", "", w["w"].lower())
             if core in syl and not re.search(r"['’-]", w["w"]):
                 sy = syllabes(re.sub(r"[^\w'-]", "", w["w"]))
                 lines = "".join(f'<i>{esc(x.upper())}{"-" if k + 1 < len(sy) else ""}</i>' for k, x in enumerate(sy))
                 return f'<span class="b sy" style="--n:{len(sy)}">{lines}</span>'
-            return f'<span class="b">{esc(w["w"])}</span>'
+            return f'<span class="b">{lead(i)}{esc(w["w"])}</span>'
         bigs, texts, j = [], [], 0
-        while j < len(words):  # mot-outil (« de », « on », « la ») jamais seul en géant : affiché avec le mot qui suit
+        while j < len(words):  # mot-outil (« de », « un », « pour ») jamais seul en géant : en petit, posé sur le mot qui suit
             if weak_word(words[j]["w"]) and j + 1 < len(words) and not re.search(r"[,.;:!?]$", words[j]["w"]):
-                bigs.append(f'<span class="b">{esc(words[j]["w"])}{NBSP}{esc(words[j + 1]["w"])}</span>')
+                bigs.append(f'<span class="b">{lead(j + 1)}{esc(words[j + 1]["w"])}</span>')
                 bigs.append('<span class="b" data-same="1"></span>')
-                texts.append(words[j]["w"] + NBSP + words[j + 1]["w"])
+                texts.append(words[j + 1]["w"])
                 j += 2
             else:
-                bigs.append(big_of(words[j]))
+                bigs.append(big_of(words[j], j))
                 texts.append(words[j]["w"])
                 j += 1
         big = "".join(bigs)
@@ -329,7 +333,12 @@ def caption_spans(words, style, use_emoji, st, last_emo, syl=(), fit=None):
         if edito and j in keyw and EDITORIAL_INK == "degrade":  # dégradé clair -> accent sur un <em> intérieur
             txt = f"<em>{txt}</em>"
         inner = ('<i class="bx"></i>' if style == "boite" else "") + txt
-        parts.append(f'<span class="w{" k" if j in keyw else ""}">{inner}</span>')
+        kst = ""
+        if edito and j in keyw and fit is None:  # monteurs sans mesure (images, scènes) : le mot fort ne se coupe jamais au
+            inner = inner.replace("-", "‑")  # tiret (« quarante- / cinq ») et rapetisse s'il est long
+            n_ = len(w["w"])
+            kst = f' style="white-space:nowrap;font-size:{round(22 / n_, 2)}em"' if n_ > 11 else ' style="white-space:nowrap"'
+        parts.append(f'<span class="w{" k" if j in keyw else ""}"{kst}>{inner}</span>')
         units.append("¦" if edito and j in keyw else w["w"])
         ch = emoji_for(w["w"]) if use_emoji and emo is None and w["start"] - last_emo > 4 else None
         if ch:  # un emoji au plus par groupe, et pas plus d'un toutes les 4 s ; collé à son mot (même ligne)
@@ -431,9 +440,9 @@ def fit_settings(style, family, W, cap_size, split=False, width_px=None):
     width = W * (0.86 if style == "geant" else 0.84 * (0.8 if style == "bulle" else 1))
     if width_px and style not in ("geant", "bulle"):
         width = width_px
-    load = [f"{weight} 50px '{family}'"] + (["italic 700 50px 'Bodoni Moda'"] if style == "editorial" else []) \
+    load = [f"{weight} 50px '{family}'"] + ([f"italic 700 50px '{EDITORIAL_FONT}'"] if style == "editorial" else []) \
         + (["500 50px 'IBM Plex Mono'"] if style == "mono" else [])
-    return {"upper": upper, "weight": weight, "family": fam, "ls": ls, "pad": pad, "width": round(width),
+    return {"upper": upper, "weight": weight, "family": fam, "serif": f"'{EDITORIAL_FONT}'", "ls": ls, "pad": pad, "width": round(width),
             "inset": 1.2 if style == "bulle" else 0, "scale": {"impact": 1.08, "karaoke": 1.08, "geant": 1.0, "editorial": 1.0}.get(style, 1.04),
             "lines": 1 if (split or style == "geant") else (3 if style == "editorial" else 2), "uniform": style != "geant",
             "base": cap_size, "min": round(cap_size * 0.55), "floor": round(cap_size * 0.8), "load": load}
@@ -454,7 +463,7 @@ FIT_JS = r"""
       const segs = t.split("¦").map(function (x) { return x.split(" ").filter(Boolean); }).filter(function (x) { return x.length; });
       const ws = segs.map(function (u) { return u.map(function (x) { return wid(x, f100) + 100 * (FIT.ls * x.length + FIT.pad * x.split(" ").length); }); });
       const key = el.querySelector(".w.k");
-      const kw = FIT.lines === 3 && key ? wid(FIT.upper ? key.textContent.toUpperCase() : key.textContent, "italic 700 100px 'Bodoni Moda'") * 1.9 : 0;
+      const kw = FIT.lines === 3 && key ? wid(FIT.upper ? key.textContent.toUpperCase() : key.textContent, "italic 700 100px " + FIT.serif) * 1.9 : 0;
       const box = el.parentNode.classList.contains("fond") || el.parentNode.classList.contains("clair") ? 0.7 : 0;
       for (let s = FIT.base; s > FIT.min; s -= 1) {
         const lw = FIT.width - (FIT.inset + box) * s, k = s / 100;
@@ -499,10 +508,11 @@ def caption_css(style, accent, shadow=SHADOW):
     if style == "geant":  # mot géant en casse normale, petits mots déjà dits au-dessus (tutos tech TikTok)
         css += """
   .cap .in { text-transform: none; letter-spacing: -0.035em; line-height: 1; white-space: nowrap; }
-  .cap .gs { display: block; font-size: 0.26em; font-weight: 700; letter-spacing: 0; line-height: 1.2; margin-bottom: 0.08em; opacity: .9; }
+  .cap .gs { display: none; }  /* les petits mots sont dans chaque géant (.ld) : une seule ligne, calée sur lui */
   .cap .gs .s { opacity: 0; }
   .cap .gb { display: grid; justify-items: center; }
-  .cap .gb .b { grid-area: 1 / 1; opacity: 0; }
+  .cap .gb .b { grid-area: 1 / 1; opacity: 0; text-align: left; }
+  .cap .gb .ld { display: block; font-size: .3em; font-weight: 700; letter-spacing: -0.01em; line-height: 1.05; margin: 0 0 0 .06em; }
   .cap .gb .sy { display: flex; flex-direction: column; align-items: center; font-size: .82em; line-height: .86; letter-spacing: -0.02em;
                  margin-top: calc((1 - var(--n)) * .86em); }  /* l'escalier monte : la dernière ligne reste à la place du mot */
   .cap .gb .sy i { font-style: normal; opacity: 0; }"""
@@ -510,7 +520,7 @@ def caption_css(style, accent, shadow=SHADOW):
         css += f"""
   .cap .in {{ text-transform: none; font-weight: 400; letter-spacing: -0.005em; line-height: 1.02; text-shadow: 0 2px 18px rgba(0,0,0,.45); }}
   .cap .w {{ opacity: 0; }}
-  .cap .w.k {{ display: block; font-family: 'Bodoni Moda', Georgia, serif; font-style: italic; font-weight: 700; font-size: 1.9em; line-height: .92;
+  .cap .w.k {{ display: block; font-family: '{EDITORIAL_FONT}', Georgia, serif; font-style: italic; font-weight: 700; font-size: 1.9em; line-height: .92;
               letter-spacing: -0.01em; color: {EDITORIAL_INK if EDITORIAL_INK != "degrade" else "#fff"}; margin: .02em 0 .04em; }}
   .cap .w.k em {{ font-style: inherit; display: inline-block; padding: .08em .06em .14em; margin: -.08em -.06em -.14em;
                  background: linear-gradient(180deg, {_mix(accent, "#ffffff", 0.55)} 0%, {accent} 100%); -webkit-background-clip: text; background-clip: text;
@@ -771,8 +781,10 @@ def main():
     if style == "editorial" or mcfg0.get("police") == "serif":  # serif Didone (Bodoni Moda, OFL) des styles éditoriaux
         from common import serif_fonts
         font_face += " " + serif_fonts(job)
-    global EDITORIAL_INK
+    global EDITORIAL_INK, EDITORIAL_FONT
     EDITORIAL_INK = txt.get("editorialColor", EDITORIAL_INK)
+    if (vis.get("titleFont") or {}).get("family"):  # paire de polices choisie : son titre fait le mot fort (Fraunces, Playfair…)
+        EDITORIAL_FONT = vis["titleFont"]["family"]
 
     r = W / 1920.0
     k = float(vis.get("sizeScale") or (1.5 if H > W else 1.0))
@@ -998,34 +1010,41 @@ def main():
     motion_rep = []
     # titre géant derrière la personne : vidéo détourée (cutout.py) posée par-dessus le titre, dans la même caméra
     behind_html, behind_rep, btop = "", None, 0
-    bh = dict(c.get("behind") or {})
+    # "behind" : un titre ou une liste de titres ({"text", "word", "dur"}), chacun posé sur son mot dit
+    bhs = c.get("behind") or []
+    bhs = [dict(x) for x in (bhs if isinstance(bhs, list) else [bhs])]
     if a.derriere:
-        bh["text"] = a.derriere
-    if a.derriere_mot:
-        bh["word"] = a.derriere_mot
-    if bh.get("text") and not (track or fill or split or cards):
+        bhs = [{"text": a.derriere, "word": a.derriere_mot}] + bhs[1:]
+    elif a.derriere_mot and bhs:
+        bhs[0]["word"] = a.derriere_mot
+    behind_reps = []
+    for k_, bh in enumerate(bhs):
+        if not bh.get("text") or track or fill or split:  # look cartes : posé hors des cartes (vidéo nette à ce moment-là)
+            continue
         hit = word_hit(cap_words, bh["word"], bh.get("occurrence", 1)) if bh.get("word") else None
         b0 = max(0.0, (hit["start"] - 0.1) if hit else max(0.0, hook_end))
         bd = round(min(float(bh.get("dur", 2.6)), dur - b0 - 0.1), 3)
-        if bd >= 1.0:
-            from cutout import head_top, person_matte
-            rel = person_matte(job, job / "assets" / cut, b0, bd, model=bh.get("model", "u2net_human_seg"))
-            words_ = esc(str(bh["text"])).split()
-            half = (len(words_) + 1) // 2
-            lines = [" ".join(words_[:half]), " ".join(words_[half:])] if len(words_) > 1 else words_
-            longest = max(len(x) for x in lines)
-            bfs = round(min(H * 0.15, W * 1.2 / max(4, longest)))  # le plus gros possible sur la largeur
-            st_ = round(T0 + b0, 3)
-            # hauteur du titre : centré sur le haut de la tête (mesuré sur le détourage) : la tête passe devant
-            head = head_top(job, rel)
-            btop = max(round(H * 0.04), round(head * H - 0.95 * bfs))
-            behind_html = (f'        <div class="clip bh" id="bh" data-start="{st_}" data-duration="{bd}" data-track-index="3" '
-                           f'style="font-size:{bfs}px">' + "".join(f'<span class="bl">{x}</span>' for x in lines if x) + '</div>' + chr(10) +
-                           f'        <video id="a-cut" class="clip" src="{rel}" data-start="{st_}" data-duration="{bd}" data-track-index="4" muted playsinline></video>')
-            tw.append(f'  tl.fromTo("#bh .bl", {{ opacity: 0, scale: 1.25, y: 40 }}, {{ opacity: 1, scale: 1, y: 0, duration: 0.45, stagger: 0.12, '
-                      f'ease: "power3.out", immediateRender: false }}, {round(b0, 3)});')
-            tw.append(f'  tl.to("#bh .bl", {{ opacity: 0, y: -30, duration: 0.25, stagger: 0.05, ease: "power2.in" }}, {round(b0 + bd - 0.3, 3)});')
-            behind_rep = {"texte": bh["text"], "a": round(b0, 2), "duree": bd, "detourage": rel}
+        if bd < 1.0:
+            continue
+        from cutout import head_top, person_matte
+        rel = person_matte(job, job / "assets" / cut, b0, bd, model=bh.get("model", "u2net_human_seg"))
+        words_ = esc(str(bh["text"])).split()
+        half = (len(words_) + 1) // 2
+        lines = [" ".join(words_[:half]), " ".join(words_[half:])] if len(words_) > 1 else words_
+        longest = max(len(x) for x in lines)
+        bfs = round(min(H * 0.15, W * 1.2 / max(4, longest)))  # le plus gros possible sur la largeur
+        st_ = round(T0 + b0, 3)
+        head = head_top(job, rel)  # titre calé sur le haut de la tête (mesuré sur le détourage) : la tête passe devant
+        top_ = max(round(H * 0.04), round(head * H - 0.95 * bfs))
+        sfx_ = "" if k_ == 0 else str(k_)
+        behind_html += (f'        <div class="clip bh" id="bh{sfx_}" data-start="{st_}" data-duration="{bd}" data-track-index="3" '
+                        f'style="font-size:{bfs}px;top:{top_}px">' + "".join(f'<span class="bl">{x}</span>' for x in lines if x) + '</div>' + chr(10) +
+                        f'        <video id="a-cut{sfx_}" class="clip acut-bh" src="{rel}" data-start="{st_}" data-duration="{bd}" data-track-index="4" muted playsinline></video>' + chr(10))
+        tw.append(f'  tl.fromTo("#bh{sfx_} .bl", {{ opacity: 0, scale: 1.25, y: 40 }}, {{ opacity: 1, scale: 1, y: 0, duration: 0.45, stagger: 0.12, '
+                  f'ease: "power3.out", immediateRender: false }}, {round(b0, 3)});')
+        tw.append(f'  tl.to("#bh{sfx_} .bl", {{ opacity: 0, y: -30, duration: 0.25, stagger: 0.05, ease: "power2.in" }}, {round(b0 + bd - 0.3, 3)});')
+        behind_reps.append({"texte": bh["text"], "a": round(b0, 2), "duree": bd, "detourage": rel})
+    behind_rep = (behind_reps[0] if len(behind_reps) == 1 else behind_reps) or None
     mots_css, mots_rep, macc = "", None, None
     if mots_on and not (track or fill or split or cards):  # mots dynamiques derrière la personne (mots.py)
         import mots as mo
@@ -1137,6 +1156,8 @@ def main():
         theme = ("glass" if ptheme == "glass" else "cards") if cards else ("light" if ptheme == "light" else "dark")
         blur_off = round(H * 0.15) if cards and vis.get("cardsBlur") else 0  # cartes au milieu : les calques vidéo suivent
         if blur_off:  # vidéo floutée : une carte ne reste pas plus de cardsMax s, puis retour au visage (net) jusqu'au temps fort suivant
+            if beats and beats[0].get("type") != "face":  # on commence sur le visage net (sinon la 1re carte serait tirée à 0 s)
+                beats = [{"type": "face", "_t": 0.0, "_auto": True}] + list(beats)
             rep0 = pn.nodes(job, beats, cw, dur, T0, W, PH, vis, theme=theme, origin=(0, blur_off))[2]
             n_cards = sum(1 for r_ in rep0 if r_.get("a") is not None and r_["type"] != "face")
             # visage flouté 30 % du temps au plus (au-delà, la personne disparaît derrière les cartes : preset CapCut)
@@ -1198,8 +1219,8 @@ def main():
     jc_on = c["camera"].get("jumpCuts", not low_res) and not a.no_cam and layout == "full" and not (track or fill or split or cards)
     if jc_on and not mots_on:
         busy = ([cat_win] if cat_win else []) + [(r_["a"], r_["a"] + r_.get("duree", 0.6)) for r_ in (fx_rep or []) if r_.get("a") is not None]
-        if behind_rep:
-            busy.append((behind_rep["a"], behind_rep["a"] + behind_rep["duree"]))
+        for br_ in behind_reps:
+            busy.append((br_["a"], br_["a"] + br_["duree"]))
         state, t_on, n_on = 0, None, 0
         evs = sorted([(float(sg_["out_start"]), "cut") for sg_ in m["segments"][1:]] + [(b0_ - 0.05, "busy") for b0_, _ in busy])
         for t_, kind_ in evs:
@@ -1359,8 +1380,8 @@ def main():
   #jc {{ position: absolute; inset: 0; transform-origin: {vis["focusX"]}% 38%; }}  /* cadrage alterné sur les jump cuts */  /* calque de la vidéo pour les effets (effets.py) : un clip vidéo ignore les transform */
   #a-roll {{ position: absolute; left: 0; top: 0; width: {W}px; height: {H}px; object-fit: {"contain" if fill else "cover"};
              object-position: {vis["focusX"]}% 50%; display: block; }}
-  #a-cut {{ position: absolute; left: 0; top: 0; width: {W}px; height: {H}px; object-fit: cover; object-position: {vis["focusX"]}% 50%; }}
-  .bh {{ position: absolute; left: 0; right: 0; top: {btop}px; text-align: center; font-family: '{family}', 'Inter', sans-serif;
+  #a-cut, .acut-bh {{ position: absolute; left: 0; top: 0; width: {W}px; height: {H}px; object-fit: cover; object-position: {vis["focusX"]}% 50%; }}
+  .bh {{ position: absolute; left: 0; right: 0; text-align: center; font-family: '{family}', 'Inter', sans-serif;
         font-weight: 900; line-height: .92; letter-spacing: -.02em; text-transform: uppercase; color: #fff; }}
   .bh .bl {{ display: block; text-shadow: 0 .04em .12em rgba(0,0,0,.35); }}
   .bh .bl:nth-child(2) {{ color: {accent}; }}

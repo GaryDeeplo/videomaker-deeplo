@@ -904,7 +904,10 @@ def nodes(job, beats, words, dur, T0, W, ph, vis, theme="dark", origin=(0, 0)):
         kick = esc(b.get("kicker", ""))
         inner, bj = "", []
         if typ != "title" and b.get("niveau", "creation") != "propre" and __import__("kit").lookup(typ):  # composants du kit d'abord
-            inner, bj = ui_beat(job, typ, b, sid, s0, d, W, ph - (round(128 * u) if has_list else 0))
+            # cartes : la carte entre 0,15 s avant le mot (chevauchement) ; le composant démarre avec elle, sinon la fenêtre
+            # arrive vide (contenu encore dans son état final sans ses entrées) pendant ces 0,15 s
+            ek = round(max(0.0, s0 - 0.15), 3) if cardlike and k else s0
+            inner, bj = ui_beat(job, typ, b, sid, ek, round(t1 - ek, 3), W, ph - (round(128 * u) if has_list else 0))
         elif typ == "title":
             big = icon(b["icon"]) if b.get("icon") else ""
             tico = f'<span class="tico">{big}</span>' if big and cardlike else ""  # cartes : l'icône dans la carte, devant le titre

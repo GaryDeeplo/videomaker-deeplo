@@ -78,7 +78,7 @@ def calendar(b, sid, s0, d, W, ph, u, esc):
             "event": "Tournage · 9h", "unit": "tournages ce mois-ci"}"""
     mo, yr = int(b.get("month", 10)), int(b.get("year", 2026))
     first, ndays = _cal.monthrange(yr, mo)
-    marks = [int(x) for x in b.get("marks", []) if 1 <= int(x) <= ndays][:6]
+    marks = [int(x) for x in b.get("marks", []) if 1 <= int(x) <= ndays][:7]  # une semaine entière au plus
     rows = (first + ndays + 6) // 7
     rng = random.Random(f"{sid}-{mo}-{yr}")
     f = max(0.6, min(1.0, d / 3.4))  # chorégraphie resserrée si le temps fort est court
@@ -191,7 +191,7 @@ def calendar(b, sid, s0, d, W, ph, u, esc):
 
 def css(W, ph, acc, on_acc):
     """Styles du kit et de toutes les familles kit_*.py."""
-    return _css(W, ph, acc, on_acc) + "".join(m.css(W, ph, acc, on_acc) for m in modules() if hasattr(m, "css"))
+    return _css(W, ph, acc, on_acc) + _css_big(W, ph, acc, on_acc) + _css_more(W, ph, acc, on_acc) + "".join(m.css(W, ph, acc, on_acc) for m in modules() if hasattr(m, "css"))
 
 
 def _css(W, ph, acc, on_acc):
@@ -253,4 +253,150 @@ def _css(W, ph, acc, on_acc):
   .kc-rc i {{ display: block; height: 1em; font-style: normal; text-align: center; }}"""
 
 
-TYPES = {"calendar": calendar}
+
+def big(b, sid, s0, d, W, ph, u, esc):
+    """Grand chiffre ou année qui roule chiffre par chiffre (teaser, date, record), titre révélé par masque au-dessus,
+    sous-titre en dessous, reflet au payoff. JSON : {"type": "big", "word": "…", "value": "2027", "title": "Un nouveau projet",
+    "sub": "arrive courant 2027"} (value : chiffres seulement ; préfixe et suffixe facultatifs : "pre", "post")."""
+    val = "".join(ch for ch in str(b.get("value", "")) if ch.isdigit()) or "0"
+    f = max(0.6, min(1.0, d / 3.0))
+    T = lambda x: round(s0 + x * f, 3)  # noqa: E731
+    S = f"#{sid}"
+    fs = round(min(W * 0.72 / max(2, len(val) + len(b.get("pre", "")) + len(b.get("post", ""))) / 0.66, ph * 0.4))  # marge : jamais au bord
+    title = "".join(f'<span class="kb-w">{esc(w)}</span>' for w in str(b.get("title", "")).split())
+    html = (f'<div class="kb-wrap" style="top:{round(ph * 0.12)}px">'
+            + (f'<div class="kb-t">{title}</div>' if title else "")
+            + f'<div class="kb-n" style="font-size:{fs}px">{esc(b.get("pre", ""))}{roll_html(val, "kb-roll")}{esc(b.get("post", ""))}</div>'
+            + (f'<div class="kb-s">{esc(b["sub"])}</div>' if b.get("sub") else "") + '</div>')
+    js = []
+    if title:
+        js.append(f'  tl.fromTo("{S} .kb-w", {{ yPercent: 105, clipPath: "inset(-25% -8% 105% -8%)" }}, {{ yPercent: 0, clipPath: "inset(-25% -8% -14% -8%)", '
+                  f'duration: 0.6, stagger: 0.07, ease: "power4.out", immediateRender: false }}, {T(0.0)});')
+    js.append(tw(f"{S} .kb-n", "opacity: 0, y: 40, scale: 0.94", "opacity: 1, y: 0, scale: 1, duration: 0.5, ease: 'd.out'", T(0.15)))
+    js += roll_js(f"{S} .kb-n", val, T(0.2), dur=0.9)
+    js.append(tw(f"{S} .kb-n", "letterSpacing: '0.02em'", "letterSpacing: '-0.04em', duration: 1.1, ease: 'd.out'", T(0.15)))  # les chiffres se resserrent en roulant
+    if b.get("sub"):
+        js.append(tw(f"{S} .kb-s", "opacity: 0, y: 16", "opacity: 1, y: 0, duration: 0.4, ease: 'd.out'", T(1.0)))
+    js.append(tw(f"{S} .kb-wrap", "scale: 1", f"scale: 1.04, duration: {round(max(0.5, d - 0.3), 2)}, ease: 'none'", T(0.3)))
+    return html, js
+
+
+def _css_big(W, ph, acc, on_acc):
+    u = W / 1080
+    return f"""
+  .kb-wrap {{ position: absolute; left: {round(40*u)}px; right: {round(40*u)}px; text-align: center; color: #fff; }}
+  .kb-t {{ font-size: {round(56*u)}px; font-weight: 750; letter-spacing: -.02em; line-height: 1.05; text-shadow: 0 2px 16px rgba(0,0,0,.35); }}
+  .kb-t .kb-w {{ display: inline-block; margin: 0 .12em; }}
+  .kb-n {{ position: relative; display: inline-block; margin-top: {round(10*u)}px; font-weight: 800; letter-spacing: -.04em; line-height: 1; color: #fff;
+          text-shadow: 0 {round(10*u)}px {round(40*u)}px rgba(0,0,0,.35); overflow: hidden; padding: 0 .04em; }}
+  .kb-roll {{ display: inline-flex; font-variant-numeric: tabular-nums; }}
+  .kb-roll .kc-rd {{ height: 1em; }}
+  .kb-sheen {{ position: absolute; top: 0; bottom: 0; left: 0; width: 40%; transform: translateX(-160%) skewX(-18deg); pointer-events: none;
+              background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.5), rgba(255,255,255,0)); mix-blend-mode: soft-light; }}
+  .kb-s {{ margin-top: {round(14*u)}px; font-size: {round(34*u)}px; font-weight: 600; color: {acc}; text-shadow: 0 2px 12px rgba(0,0,0,.4); }}"""
+
+
+def chips(b, sid, s0, d, W, ph, u, esc):
+    """Mots qui popent en pastilles (verbes, bénéfices dits à la suite) : une pastille par mot, à la cadence de la parole
+    ("every" : écart en s entre deux mots, mesuré sur les mots dits), picto Lucide, ressort, légère rotation qui se pose,
+    puis toutes respirent ensemble. JSON : {"type": "chips", "word": "<1er mot>", "items": [{"label": "Rencontrer",
+    "icon": "users"}, …], "every": 0.75, "title": "…"}"""
+    import panel
+    items = [x if isinstance(x, dict) else {"label": str(x)} for x in b.get("items", [])][:5]
+    every = float(b.get("every", 0.7))
+    S = f"#{sid}"
+    n = max(1, len(items))
+    gap, row_h = round(22 * u), round(118 * u)
+    top = round(ph * 0.16) + (round(80 * u) if b.get("title") else 0)
+    rots = [-4, 3, -2, 4, -3]
+    cards = "".join(
+        f'<div class="kp-chip kp{j}" style="top:{top + j * (row_h + gap)}px">'
+        f'<span class="kp-ic">{panel.icon(it.get("icon", "sparkles"))}</span><span class="kp-l">{esc(it.get("label", ""))}</span></div>'
+        for j, it in enumerate(items))
+    title = ('<div class="kp-t">' + "".join(f'<span class="kp-w">{esc(w)}</span>' for w in str(b["title"]).split()) + '</div>') if b.get("title") else ""
+    html = f'<div class="kp-wrap">{title}{cards}</div>'
+    js = []
+    if title:
+        js.append(f'  tl.fromTo("{S} .kp-w", {{ yPercent: 105, clipPath: "inset(-25% -8% 105% -8%)" }}, {{ yPercent: 0, clipPath: "inset(-25% -8% -14% -8%)", '
+                  f'duration: 0.55, stagger: 0.06, ease: "power4.out", immediateRender: false }}, {round(s0, 3)});')
+    for j in range(len(items)):
+        t = round(s0 + 0.05 + j * every, 3)
+        js.append(tw(f"{S} .kp{j}", f"opacity: 0, scale: 0.6, x: {round((40 if j % 2 else -40) * u)}, rotation: {rots[j % 5] * 3}",
+                     f"opacity: 1, scale: 1, x: 0, rotation: {rots[j % 5]}, duration: 0.55, ease: 'd.pop'", t))
+        js.append(tw(f"{S} .kp{j} .kp-ic", "scale: 0.3, rotation: -30", "scale: 1, rotation: 0, duration: 0.5, ease: 'd.pop'", t + 0.08))
+    t_end = s0 + 0.05 + (n - 1) * every + 0.6
+    js.append(to_(f"{S} .kp-chip", "rotation: 0, duration: 0.6, ease: 'd.inOut', stagger: 0.04", t_end))
+    js.append(tw(f"{S} .kp-wrap", "y: 0", f"y: {-round(12 * u)}, duration: {round(max(0.5, d - 0.4), 2)}, ease: 'none'", s0 + 0.3))
+    return html, js
+
+
+def poll(b, sid, s0, d, W, ph, u, esc):
+    """Sondage façon story : la question se révèle, les choix arrivent, le curseur touche un choix, la barre se remplit en
+    ressort et la coche apparaît ; aucun pourcentage inventé (pas de chiffre affiché).
+    JSON : {"type": "poll", "word": "…", "question": "On choisit ensemble ?", "options": ["Choix A", "Choix B"], "pick": 0}"""
+    opts = [str(x) for x in (b.get("options") or ["Choix A", "Choix B"])][:3]
+    pick = int(b.get("pick", 0))
+    f = max(0.6, min(1.0, d / 3.2))
+    T = lambda x: round(s0 + x * f, 3)  # noqa: E731
+    S = f"#{sid}"
+    CW = round(W * 0.78)
+    x0 = round((W - CW) / 2)
+    top = round(ph * 0.16)
+    oh, og, qh = round(96 * u), round(18 * u), round(150 * u)
+    CH = qh + len(opts) * (oh + og) + round(40 * u)
+    rows = "".join(f'<div class="kq-o kq{j}" style="top:{qh + j * (oh + og)}px;height:{oh}px"><i class="kq-f"></i><span class="kq-l">{esc(o)}</span>'
+                   f'<span class="kq-ok">✓</span></div>' for j, o in enumerate(opts))
+    q = "".join(f'<span class="kq-w">{esc(w)}</span>' for w in str(b.get("question", "")).split())
+    ty = top + qh + pick * (oh + og) + oh // 2
+    rx = x0 + round(CW * 0.62)
+    html = (f'<div class="kq-card" style="left:{x0}px;top:{top}px;width:{CW}px;height:{CH}px"><div class="kq-q">{q}</div>{rows}'
+            f'<i class="kq-sheen"></i></div><div class="kc-rip done kq-rip" style="left:{rx}px;top:{ty}px"></div>'
+            f'<div class="kc-arrow kq-cur" style="left:0;top:0">{ARROW}</div>')
+    cx, cy = rx - round(6 * u), ty - round(26 * u)
+    js = [tw(f"{S} .kq-card", "opacity: 0, y: 60, rotation: -3, scale: 0.9", "opacity: 1, y: 0, rotation: -1.5, scale: 1, duration: 0.55, ease: 'd.out'", T(0.0)),
+          f'  tl.fromTo("{S} .kq-w", {{ yPercent: 105, clipPath: "inset(-25% -8% 105% -8%)" }}, {{ yPercent: 0, clipPath: "inset(-25% -8% -14% -8%)", '
+          f'duration: 0.55, stagger: 0.06, ease: "power4.out", immediateRender: false }}, {T(0.12)});',
+          tw(f"{S} .kq-o", "opacity: 0, x: -30", "opacity: 1, x: 0, duration: 0.4, stagger: 0.1, ease: 'd.out'", T(0.35)),
+          tw(f"{S} .kq-cur", f"x: {W + 60}, y: {cy + round(260 * u)}, opacity: 0", "opacity: 1, duration: 0.1", T(0.8)),
+          to_(f"{S} .kq-cur", f"x: {cx}, duration: 0.45, ease: 'd.out'", T(0.8)),
+          to_(f"{S} .kq-cur", f"y: {cy}, duration: 0.45, ease: 'd.inOut'", T(0.8)),
+          tw(f"{S} .kq-cur", "scale: 1", "scale: 0.86, duration: 0.07, yoyo: true, repeat: 1, ease: 'd.inOut'", T(1.28)),
+          tw(f"{S} .kq-rip", "scale: 0, opacity: 0.55", "scale: 2.6, opacity: 0, duration: 0.5, ease: 'd.out'", T(1.3)),
+          tw(f"{S} .kq{pick} .kq-f", "scaleX: 0", "scaleX: 1, duration: 0.7, ease: 'd.pop'", T(1.32)),
+          to_(f"{S} .kq{pick}", "scale: 1.03, duration: 0.25, ease: 'd.pop'", T(1.32)),
+          tw(f"{S} .kq{pick} .kq-ok", "scale: 0, opacity: 0", "scale: 1, opacity: 1, duration: 0.4, ease: 'd.pop'", T(1.6)),
+          to_(f"{S} .kq-o:not(.kq{pick})", "opacity: 0.55, duration: 0.3", T(1.6)),
+          to_(f"{S} .kq-cur", f"x: {W + 60}, opacity: 0, duration: 0.5, ease: 'd.in'", T(1.9)),
+          tw(f"{S} .kq-sheen", "xPercent: -150", "xPercent: 150, duration: 0.8, ease: 'd.inOut'", T(1.95)),
+          to_(f"{S} .kq-card", "rotation: 0, duration: 0.8, ease: 'd.pop'", T(2.2))]
+    return html, js
+
+
+def _css_more(W, ph, acc, on_acc):
+    u = W / 1080
+    e3 = f"0 0 0 1px rgba(0,0,0,.06), 0 {round(18*u)}px {round(40*u)}px rgba(0,0,0,.22), 0 {round(50*u)}px {round(90*u)}px rgba(0,0,0,.16)"
+    return f"""
+  .kp-wrap {{ position: absolute; inset: 0; }}
+  .kp-t {{ position: absolute; left: 0; right: 0; top: {round(ph*0.05)}px; text-align: center; font-size: {round(54*u)}px; font-weight: 750; color: #fff;
+          letter-spacing: -.02em; text-shadow: 0 2px 14px rgba(0,0,0,.35); }}
+  .kp-t .kp-w {{ display: inline-block; margin: 0 .12em; }}
+  .kp-chip {{ position: absolute; left: 50%; display: flex; align-items: center; gap: {round(20*u)}px; height: {round(118*u)}px; padding: 0 {round(42*u)}px 0 {round(22*u)}px;
+             margin-left: {-round(300*u)}px; width: {round(600*u)}px; box-sizing: border-box; border-radius: 99px; background: #fff; color: #17171a; box-shadow: {e3}; opacity: 0; }}
+  .kp-chip.kp1, .kp-chip.kp3 {{ margin-left: {-round(250*u)}px; }}
+  .kp-ic {{ flex: none; width: {round(76*u)}px; height: {round(76*u)}px; border-radius: 50%; background: {acc}; color: {on_acc}; display: flex; align-items: center; justify-content: center; }}
+  .kp-ic svg {{ width: 56%; height: 56%; }}
+  .kp-l {{ font-size: {round(52*u)}px; font-weight: 750; letter-spacing: -.02em; }}
+  .kq-card {{ position: absolute; border-radius: {round(34*u)}px; background: #fff; color: #17171a; box-shadow: {e3}; overflow: hidden; opacity: 0; }}
+  .kq-q {{ position: absolute; left: {round(36*u)}px; right: {round(36*u)}px; top: {round(36*u)}px; font-size: {round(50*u)}px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }}
+  .kq-q .kq-w {{ display: inline-block; margin-right: .22em; }}
+  .kq-o {{ position: absolute; left: {round(36*u)}px; right: {round(36*u)}px; border-radius: {round(22*u)}px; background: #f2f1ee; overflow: hidden; display: flex;
+          align-items: center; padding: 0 {round(28*u)}px; box-sizing: border-box; opacity: 0; }}
+  .kq-f {{ position: absolute; inset: 0; background: {acc}; transform-origin: 0 50%; transform: scaleX(0); }}
+  .kq-l {{ position: relative; font-size: {round(40*u)}px; font-weight: 700; }}
+  .kq-ok {{ position: relative; margin-left: auto; width: {round(52*u)}px; height: {round(52*u)}px; border-radius: 50%; background: #17171a; color: #fff;
+           display: flex; align-items: center; justify-content: center; font-size: {round(30*u)}px; opacity: 0; }}
+  .kq-sheen {{ position: absolute; top: -10%; bottom: -10%; left: 0; width: 45%; transform: translateX(-150%) skewX(-18deg); pointer-events: none;
+              background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); mix-blend-mode: soft-light; }}"""
+
+
+TYPES = {"calendar": calendar, "big": big, "chips": chips, "poll": poll}

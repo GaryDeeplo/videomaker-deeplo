@@ -14,6 +14,7 @@ punch, infographie, montage) ; les monteurs l'appellent d'eux-mêmes (config "sf
   pops / clics -20, ticks / scintillements -24) ; rien sur les sous-titres.
 - Couches : riser qui monte jusqu'au pic d'un gros chiffre, boom sous l'impact de l'accroche (-6 dB), sub-drop sous
   une révélation, applaudissements sur la fin d'un événement ("sfx": {"applause": true} pour forcer).
+  "sfx": {"couches": false} : sans boom / riser / sub-drop (vidéo calme, selfie, visite) ; les bruitages restent.
 - Retenue : au moins 0,45 s entre deux bruitages (les changements de plan passent en priorité), 1,2 s entre deux sons
   de la même famille (sauf cascade de 3 pops), rien à moins de 0,3 s d'un son déjà posé par le monteur, et au plus
   un son par changement de plan + 0,5 son par seconde ; au-delà, on retire les sons les plus serrés (pas ceux de la fin).
@@ -390,6 +391,8 @@ def apply(job, gap=0.45, off=False):
         kind = info.get("kind")
         # couches : riser avant un gros chiffre, boom sous l'accroche, sub-drop sous une révélation, applaudissements
         if len(layers) >= 4 and kind != "outro":
+            continue
+        if sf.get("couches", True) is False and kind != "outro":  # vidéo calme (selfie, visite) : pas de boom / riser / sub-drop
             continue
         if kind == "hook":
             lay = place(t, "boom", layer=True, length=2.5)  # VOL boom = 0,5 : -6 dB sous l'impact

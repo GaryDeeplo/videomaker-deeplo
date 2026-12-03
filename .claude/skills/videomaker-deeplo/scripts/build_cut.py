@@ -75,6 +75,10 @@ def main():
     edges_moved = 0
     if all_words and len(en):  # bords collés aux mots : recalés sur le creux de la voix (mots jamais rognés)
         segs, edges_moved = raccords.refine(segs, all_words, en)
+    clips_ = read_json(wj).get("clips") if wj.exists() else None
+    n_clip = 0
+    if clips_:  # rushs assemblés : jamais d'image de la pause entre deux prises
+        segs, n_clip = raccords.clamp_to_clips(segs, clips_)
     if c["derush"].get("blinks", True) is not False and wj.exists():
         import blink
         if blink.available():
@@ -98,6 +102,8 @@ def main():
     up = k > 1.0 and not fill and not wide
     flags = "lanczos+accurate_rnd+full_chroma_int"
     scale, vpost, notes = "", [], []
+    if n_clip:
+        notes.append(f"{n_clip} bord(s) ramené(s) dans leur prise (la pause entre deux clips n'est jamais montrée)")
     if k < 1:
         scale = f",scale=-2:{int(round(sh_ * k / 2) * 2)}:flags={flags}"
     elif up:  # petite source (WhatsApp, 480p) : agrandie ici en lanczos + netteté douce, sinon le navigateur l'étire en flou
@@ -162,7 +168,10 @@ def main():
             from voice import loudness
             l0 = loudness(src)
             pre = f"volume={max(-12.0, min(18.0, -23.0 - l0)):.1f}dB," if l0 is not None else ""  # compresseur réglé pour -23 LUFS
-            render_voice(["-i", str(src)], raccords.audio_graph(segs, float(info["duration"]), rt=rt, total=total)
+            rtw = raccords.room_tone_wav(src, rt, total, tmp / "piece.wav") if rt is not None else None
+            rt = rt if rtw else None
+            render_voice(["-i", str(src)] + (["-i", str(rtw)] if rtw else []),
+                         raccords.audio_graph(segs, float(info["duration"]), rt=rt, total=total)
                          + f";[vx]{pre}{voice_chain(a.denoise)}[pre]", wav, lufs, total)
             notes.append("raccords : fondus enchaînés de 40 ms" + (", fond de pièce sous la voix" if rt is not None else "")
                          + (f", {edges_moved} bord(s) recalé(s) sur le creux de la voix" if edges_moved else ""))

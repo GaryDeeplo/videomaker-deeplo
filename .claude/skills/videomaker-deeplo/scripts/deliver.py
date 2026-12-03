@@ -74,6 +74,29 @@ def build_args(job, slug, builder):
     return res
 
 
+def _lum(hx):
+    r, g, b = (int(hx.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+
+def _contrast(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def readable(fg, bg, target=4.5):
+    """Couleur fg assombrie (ou éclaircie sur fond sombre) jusqu'à un contraste lisible sur bg (WCAG AA)."""
+    dark_bg = _lum(bg) < 0.4
+    r, g, b = (int(fg.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    for _ in range(40):
+        hx = f"#{r:02x}{g:02x}{b:02x}"
+        if _contrast(hx, bg) >= target:
+            return hx
+        r, g, b = ((min(255, round(c + (255 - c) * 0.1)) for c in (r, g, b)) if dark_bg else (round(c * 0.9) for c in (r, g, b)))
+    return "#ffffff" if dark_bg else "#000000"
+
+
 def conf_badge(m):
     """Pastille de conformité pour livraison.html : « Conforme », ou ce qui est à revoir."""
     c = m.get("conformite") or {}
@@ -221,6 +244,8 @@ def main():
 
     vis = c["visual"]
     bg, ink, acc = vis.get("bgColor", "#f6f4f0"), vis.get("inkColor", "#1a1a1a"), vis["accentColor"]
+    acc_txt = readable(acc, bg)  # liens : l'accent, assombri s'il est trop clair sur le fond
+    on_acc = "#ffffff" if _contrast("#ffffff", acc) >= _contrast("#111111", acc) else "#111111"  # texte du bouton
     cards = "\n".join(
         f'''<figure><video src="{m["video"]}" poster="{m["cover"]}" controls playsinline preload="metadata"></video>
 <figcaption><b>{m["format"]}</b> · {m["mo"]} Mo · {m["lufs"]} LUFS · {conf_badge(m)}
@@ -230,19 +255,19 @@ def main():
     page = f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(meta.get("client", ""))} · {esc(meta.get("sujet", ""))}</title>
 <style>
-:root {{ --bg: {bg}; --ink: {ink}; --acc: {acc}; }}
+:root {{ --bg: {bg}; --ink: {ink}; --acc: {acc}; --acc-txt: {acc_txt}; --on-acc: {on_acc}; }}
 * {{ box-sizing: border-box; }}
 body {{ margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }}
 main {{ max-width: 1100px; margin: 0 auto; padding: 40px 16px 64px; }}
-h1 {{ margin: 0 0 4px; font-size: 28px; }} .sub {{ opacity: .7; margin: 0 0 28px; }}
+h1 {{ margin: 0 0 4px; font-size: 28px; }} .sub {{ color: color-mix(in srgb, var(--ink) 82%, var(--bg)); margin: 0 0 28px; }}
 .grid {{ display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }}
 figure {{ margin: 0; flex: 1 1 260px; max-width: 420px; }}
 video {{ width: 100%; border-radius: 10px; background: #000; display: block; }}
-figcaption {{ font-size: 14px; margin-top: 8px; }} figcaption a {{ color: var(--acc); margin-left: 10px; }}
+figcaption {{ font-size: 14px; margin-top: 8px; }} figcaption a {{ color: var(--acc-txt); margin-left: 10px; }}
 .conf {{ font-weight: 600; }} .conf.ko {{ color: #b3261e; }} .conf small {{ display: block; font-weight: 400; }}
 h2 {{ font-size: 18px; margin: 36px 0 10px; border-top: 2px solid var(--acc); padding-top: 14px; }}
 pre {{ white-space: pre-wrap; background: rgba(0,0,0,.05); padding: 16px; border-radius: 10px; font: 15px/1.5 inherit; }}
-button {{ background: var(--acc); color: #fff; border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }}
+button {{ background: var(--acc); color: var(--on-acc); border: 0; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; }}
 </style></head><body><main>
 <h1>{esc(meta.get("client", ""))} · {esc(meta.get("sujet", ""))}</h1>
 <p class="sub">Livraison du {datetime.date.today():%d/%m/%Y} · {len(made)} format(s)</p>

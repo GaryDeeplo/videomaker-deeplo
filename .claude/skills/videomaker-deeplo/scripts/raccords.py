@@ -5,7 +5,10 @@ de pièce (room tone) sous toute la voix. Appelé par build_cut.py ; rien à lan
     une fin collée au dernier mot (< 100 ms) avance jusqu'au creux après lui. Jamais dans un mot voisin (hésitation
     retirée comprise). Les bords déjà dans un blanc ne bougent pas : le rythme du dérush reste le même.
   - Fondus enchaînés de 40 ms (qsin) : plus de descente au silence numérique à chaque coupe.
-  - Fond de pièce : la seconde la plus calme du rush (hors mots, hors silence numérique), en boucle à -6 dB sous la voix.
+  - Fond de pièce : le timbre de la seconde la plus calme du rush (hors mots, hors silence numérique), recréé en souffle
+    continu qui ne se répète jamais (spectre moyen, phases aléatoires à graine fixe), à -6 dB sous la voix ; jamais une
+    boucle qui s'entend. Seulement si la pièce est calme (sous -55 dB) et stable (écart type sous 3 dB) : dehors (vent,
+    circulation), rien.
 """
 import subprocess
 
@@ -13,6 +16,7 @@ import numpy as np
 
 SR, HOP = 16000, 160  # 10 ms
 XF = 0.04
+RT_MAX_DB, RT_MAX_STD = -55.0, 3.0  # fond de pièce seulement si la pièce est calme et stable (sinon rien)
 
 
 def energy(src):
@@ -58,6 +62,23 @@ def refine(segs, words, en):
     return out, moved
 
 
+def clamp_to_clips(segs, clips):
+    """Plusieurs rushs assemblés (multi.py) : un morceau ne déborde jamais sur la pause entre deux prises (image figée du
+    clip précédent : canapé vide, personne qui se lève). -> (segments, nombre de bords ramenés)."""
+    out, fixed = [], 0
+    spans = [(float(c["debut"]), float(c["debut"]) + float(c["duree"])) for c in clips or []]
+    for s, e in segs:
+        mid = (s + e) / 2
+        span = next(((a, b) for a, b in spans if a <= mid <= b), None)
+        if span:
+            s2, e2 = max(s, span[0]), min(e, span[1] - 0.02)  # 1re image de la prise : le mot peut commencer tout de suite
+            fixed += (s2 != s) + (e2 != e)
+            s, e = s2, e2
+        if e - s > 0.05:
+            out.append((round(s, 3), round(e, 3)))
+    return out, fixed
+
+
 def room_tone(en, words, length=1.0):
     """Début (s) de la seconde la plus calme hors mots et hors silence numérique, ou None."""
     n = int(length * 100)
@@ -73,11 +94,46 @@ def room_tone(en, words, length=1.0):
         v = float(np.mean(en[a:a + n]))
         if -80 < v < best_v:
             best, best_v = a / 100, v
+    if best is None:
+        return None
+    seg = en[int(best * 100):int(best * 100) + n]
+    if best_v > RT_MAX_DB or float(np.std(seg)) > RT_MAX_STD:  # dehors, vent, circulation : une boucle d'1 s s'entendrait
+        return None
     return best
 
 
+def room_tone_wav(src, rt, total, dst, sr=48000, seed=7):
+    """Fond de pièce de total s -> dst (wav mono 48 kHz) : même spectre moyen et même niveau que la seconde calme de src
+    à partir de rt, phases aléatoires sur toute la durée (aucune période audible), bords adoucis. -> dst ou None."""
+    p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{rt:.3f}", "-t", "1.0", "-i", str(src), "-vn", "-ac", "1", "-ar", str(sr),
+                        "-f", "f32le", "-"], capture_output=True)
+    ref = np.frombuffer(p.stdout, np.float32).astype(np.float64)
+    if len(ref) < sr // 2:
+        return None
+    nf = 2048
+    win = np.hanning(nf)
+    frames = [ref[i:i + nf] * win for i in range(0, len(ref) - nf, nf // 2)]
+    mag = np.sqrt(np.mean([np.abs(np.fft.rfft(f)) ** 2 for f in frames], axis=0))  # spectre moyen (puissance)
+    n = int(round(total * sr))
+    k = np.fft.rfftfreq(n, 1 / sr)
+    shape = np.interp(k, np.fft.rfftfreq(nf, 1 / sr), mag)
+    rng = np.random.default_rng(seed)
+    y = np.fft.irfft(shape * np.exp(2j * np.pi * rng.random(len(k))), n)
+    y *= np.sqrt(np.mean(ref ** 2)) / (np.sqrt(np.mean(y ** 2)) + 1e-12)  # même niveau que la vraie pièce
+    ramp = min(len(y) // 4, int(0.05 * sr))
+    if ramp:
+        y[:ramp] *= np.linspace(0, 1, ramp)
+        y[-ramp:] *= np.linspace(1, 0, ramp)
+    import wave
+    with wave.open(str(dst), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    return dst
+
+
 def audio_graph(segs, src_dur, f_in=0.01, f_out=0.03, rt=None, total=None):
-    """Graphe ffmpeg -> [vx] : morceaux (+ 40 ms de son en plus pour le fondu), fondus enchaînés, fond de pièce mixé."""
+    """Graphe ffmpeg -> [vx] : morceaux (+ 40 ms de son en plus pour le fondu), fondus enchaînés, fond de pièce mixé.
+    rt : fond de pièce en 2e entrée ([1:a], fait par room_tone_wav) si vrai."""
     parts, n = [], len(segs)
     for k, (s, e) in enumerate(segs):
         e2 = min(src_dur, e + XF) if k + 1 < n else e
@@ -96,8 +152,7 @@ def audio_graph(segs, src_dur, f_in=0.01, f_out=0.03, rt=None, total=None):
             parts.append(f"[{cur}][a{k}]acrossfade=d={XF}:c1=qsin:c2=qsin[{lab}]")
             cur = lab
     if rt is not None and total:
-        parts.append(f"[0:a]atrim=start={rt:.3f}:end={rt + 1.0:.3f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=mono,"
-                     f"aloop=loop=-1:size=48000,atrim=0:{total:.3f},volume=0.5[rt]")
+        parts.append(f"[1:a]aresample=48000,aformat=channel_layouts=mono,atrim=0:{total:.3f},volume=0.5[rt]")
         parts.append("[xj]aresample=48000,aformat=channel_layouts=mono[xm]")
         parts.append("[xm][rt]amix=inputs=2:normalize=0:duration=first[vx]")
     else:

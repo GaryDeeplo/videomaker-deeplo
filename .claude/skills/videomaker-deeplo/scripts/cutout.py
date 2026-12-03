@@ -61,7 +61,8 @@ def person_matte(job, src, start, dur, height=1440, model="u2net_human_seg"):
     décontaminés (pas de liseré), légèrement resserré (le fond ne déborde pas)."""
     import cv2
     from rembg import new_session, remove
-    key = hashlib.md5(f"{src}|{start:.3f}|{dur:.3f}|{height}|{model}|v3".encode()).hexdigest()[:10]
+    mt = Path(src).stat().st_mtime_ns if Path(src).exists() else 0  # source refaite (nouveau dérush) : détourage recalculé
+    key = hashlib.md5(f"{src}|{mt}|{start:.3f}|{dur:.3f}|{height}|{model}|v3".encode()).hexdigest()[:10]
     d = job / "assets" / "cutout"
     d.mkdir(parents=True, exist_ok=True)
     dst = d / f"{Path(src).stem[:20]}-{key}.webm"
