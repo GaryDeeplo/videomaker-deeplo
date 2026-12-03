@@ -3,6 +3,13 @@
 Chaque section « ## <version> » liste ce qui a changé. L'accueil du skill prévient quand une version plus récente est
 publiée ; « mets à jour le skill » lance `python .claude/skills/videomaker-deeplo/scripts/update.py install`.
 
+## 2026.12.03
+- Composants : « mots qui popent » (chips), « sondage » (poll) et « grand chiffre qui roule » ; une fenêtre du kit n'arrive plus vide en look cartes ; la carte ne montre plus « 1 pays ».
+- Sous-titres géants : un seul mot géant à la fois, les mots déjà dits en petit sur une ligne calée sur lui (mots-outils compris) ; en éditorial, le mot fort ne se coupe plus au tiret et prend la police de titre de la paire choisie.
+- Plusieurs rushs : plus d'image figée entre deux prises, détourage recalculé quand la vidéo change ; titres derrière la personne multiples et possibles en look cartes.
+- Son : fond de pièce recréé en souffle continu qui ne se répète jamais, seulement en pièce calme (rien dehors) ; « sfx »: {"couches": false} retire boom, montée et chute grave pour les vidéos calmes.
+- Accroche « plan » dans une police livrée (rendu identique sur toutes les machines) ; page de livraison plus lisible.
+
 ## 2026.11.29.2
 - 13 composants animés « niveau création » refaits de zéro sur un kit commun (caméra qui vit dans le composant, profondeur, curseur scénarisé avec survol et clic, chiffres qui roulent chiffre par chiffre, reflet, données denses) : agenda, timeline de montage, kanban, revenus en direct, tableau de bord KPI, conversation iPhone, notifications, Dynamic Island, formulaire, recherche avec suggestions, to-do, globe avec comètes, schéma d'intégrations. Ils remplacent les anciennes maquettes du même nom (references/composants-kit.md).
 - Détourage plus net (masque affiné en haute définition, contours sans liseré, pas de traîne) et ombre de contact sur le frame break.
