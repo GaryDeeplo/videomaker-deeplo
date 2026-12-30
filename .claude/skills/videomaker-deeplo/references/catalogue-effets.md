@@ -3,7 +3,6 @@
 Scripts depuis la racine du projet : `PYTHONUTF8=1 python .claude/skills/videomaker-deeplo/scripts/<x>.py`. Rush face caméra,
 plein écran recadré (`--layout full`, sans fond flouté ni suivi du visage). Tout est posé par `build_composition.py` dès
 que le fichier existe dans `work/` ; le rapport `catalogue` / `effets` de sa sortie dit ce qui est posé ou écarté et pourquoi.
-Référence d'origine : `jobs/_references/reel-DgPH8lRTKUd` (planche `effets.jpg`).
 
 ## Catalogue (vitrine en rafale)
 La personne énumère face caméra (« orbit, couch wall, ui world… », ~1 élément par seconde) : chaque mot DIT surligne

@@ -1,6 +1,6 @@
 # Pack « immobilier / luxe »
 
-Références Gold Estates, Villa Surin : `jobs/_references/exemple-279*`. Scripts depuis la racine du projet :
+Scripts depuis la racine du projet :
 `PYTHONUTF8=1 python .claude/skills/videomaker-deeplo/scripts/<x>.py`.
 
 Rush plein écran (pas de cartes), tout se pose DANS l'image :

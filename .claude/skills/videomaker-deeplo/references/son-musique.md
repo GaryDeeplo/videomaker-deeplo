@@ -22,8 +22,8 @@ Chaque monteur termine par `sound_design.auto` (whoosh sur un changement de plan
 de liste, impact sur un chiffre, bruitage de caisse sur un prix en €, clic sur un bouton, ding sur une notification…),
 instants lus dans la composition, sons de la banque harmonisés et espacés (≥ 0,45 s). Relancer à la main :
 `python .claude/skills/videomaker-deeplo/scripts/sound_design.py <job>` ; `--off` les retire ; `"sfx": {"design": false}` pour s'en passer.
-La musique n'est pas baissée sous les bruitages : volumes déjà dosés pour passer dessus. SFX : banque `sounds/` (via
-`real-sfx` pour un design sonore complet), jamais de son synthétisé.
+La musique n'est pas baissée sous les bruitages : volumes déjà dosés pour passer dessus. SFX : banque `sounds/`
+(fournie ; le skill `real-sfx`, facultatif, pour un design sonore complet), jamais de son synthétisé.
 
 ## Musique qui s'efface (`mix.py`, automatique après le sound design)
 La musique descend de 10 dB sous la parole (énergie de la voix, rampes 0,12 s / 0,5 s) et de 4 dB sous chaque

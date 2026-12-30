@@ -23,11 +23,13 @@ MODEL = ROOT / ".claude" / "skills" / "videomaker-deeplo" / "vendor" / "yunet" /
 # Interface des applis à 1080x1920 (px couverts), prudente : légende, compte et son en bas quand la légende est dépliée
 # (haut ~14 %, bas jusqu'à ~35 %). right = colonne des boutons (j'aime, commentaire…), sur les 40 % du bas.
 PLATEFORMES = {
-    "reels": {"top": 260, "bottom": 620, "right": 230, "nom": "Instagram Reels"},
-    "tiktok": {"top": 200, "bottom": 640, "right": 230, "nom": "TikTok"},
-    "shorts": {"top": 180, "bottom": 520, "right": 200, "nom": "YouTube Shorts"},
-    "tous": {"top": 270, "bottom": 660, "right": 230, "nom": "Reels + TikTok + Shorts"},
+    "reels": {"top": 260, "bottom": 620, "ui": 420, "right": 230, "nom": "Instagram Reels"},
+    "tiktok": {"top": 200, "bottom": 640, "ui": 440, "right": 230, "nom": "TikTok"},
+    "shorts": {"top": 180, "bottom": 520, "ui": 380, "right": 200, "nom": "YouTube Shorts"},
+    "tous": {"top": 270, "bottom": 660, "ui": 440, "right": 230, "nom": "Reels + TikTok + Shorts"},
 }
+# "bottom" : marge des sous-titres (légende dépliée comprise) ; "ui" : bande que l'interface recouvre toujours (pseudo,
+# légende repliée, son), limite basse des gros titres (mots géants), qui restent lisibles un peu plus bas qu'un sous-titre.
 ALIAS = {"instagram": "reels", "all": "tous", "youtube": "shorts"}
 SEUIL, SEUIL_FORT = 0.12, 0.25  # part du visage couverte : info, puis « à revoir »
 
@@ -235,6 +237,12 @@ def portee(visages, proj, t0, t1, masques=None):
 def plateforme_px(plateforme, W, H):
     P = PLATEFORMES.get(ALIAS.get(plateforme, plateforme)) or PLATEFORMES["tous"]
     return P, round(P["top"] * H / 1920), round(H - P["bottom"] * H / 1920)
+
+
+def zone_titres(plateforme, H):
+    """Bande verticale (haut, bas, en px) où un gros titre reste hors de l'interface de la plateforme."""
+    P = PLATEFORMES.get(ALIAS.get(plateforme, plateforme)) or PLATEFORMES["tous"]
+    return round(P["top"] * H / 1920), round(H - P["ui"] * H / 1920), P["nom"]
 
 
 def placer_sous_titres(blocs, visages, fmt, plateforme="tous", ideal=None, occupes=None, masques=None):

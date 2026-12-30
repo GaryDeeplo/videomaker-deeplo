@@ -1,14 +1,14 @@
 """ACCUEIL du skill : ce que Claude doit savoir avant de poser ses questions (une ligne JSON)
 
-  python onboard.py status [--marque martin] [--parcours <parcours>]   # installation, clés, marques (+ 2 récentes),
+  python onboard.py status [--marque <marque>] [--parcours <parcours>]   # installation, clés, marques (+ 2 récentes),
                                                   # projets récents, préférences connues, fichiers récents de
                                                   # Téléchargements, et avec --marque : les goûts gardés du client
-  python onboard.py profil --marque martin --parcours rush format=9:16 style=boite reseaux=instagram,tiktok musique=upbeat
+  python onboard.py profil --marque <marque> --parcours rush format=9:16 style=boite reseaux=instagram,tiktok musique=upbeat
   python onboard.py brief <job> objectif=vendre public=particuliers duree=30 ton=dynamique cta="Réservez sur le site"
                     mentions="-20 % jusqu'au 31/12" eviter="les prix" langues=fr,nl accroche=titre   # -> work/brief.json
 
 Parcours : rush, sans-rush, shorts, montage, plusieurs-rushs, explainer, punch, infographie, collage, ecran-partage,
-mots, immobilier, traduction, lot, calendrier, guide, vitrine.
+mots, meme, immobilier, traduction, lot, calendrier, guide, vitrine.
 Clés de profil (liste fermée ; une clé inconnue est ignorée avec un avertissement et la clé la plus proche) : voir
 PROFIL_KEYS. Seules `reseaux` et `langues` sont des listes (découpées par virgule) ; les autres valeurs restent
 entières (un cta « Réservez, c'est simple » garde sa virgule).
@@ -19,10 +19,10 @@ la demande du moment gagne toujours, et on n'enregistre qu'avec l'accord de l'ut
 """
 import argparse
 import difflib
-import shutil
 import sys
 from pathlib import Path
 
+import pyenv
 from common import ROOT, env_key, out, read_json, write_json
 
 PROFIL = ROOT / "profil.json"
@@ -30,7 +30,7 @@ VIDEO = (".mp4", ".mov", ".m4v", ".webm", ".mkv")
 IMAGE = (".jpg", ".jpeg", ".png", ".webp", ".heic")
 
 PARCOURS = ["rush", "sans-rush", "shorts", "montage", "plusieurs-rushs", "explainer", "punch", "infographie", "collage",
-            "ecran-partage", "mots", "immobilier", "traduction", "lot", "calendrier", "guide", "vitrine"]
+            "ecran-partage", "mots", "meme", "immobilier", "traduction", "lot", "calendrier", "guide", "vitrine"]
 LISTES = {"reseaux", "langues"}  # seules valeurs découpées par virgule
 PROFIL_KEYS = {
     "format": "9:16 | 1:1 | 16:9 | tous",
@@ -138,7 +138,9 @@ def status(a):
             gouts = prompt_text(a.marque) or None
         except SystemExit:  # nom de marque hors brands/ : pas de goûts
             pass
-    out(ok=True, installe=all(shutil.which(t) for t in ("ffmpeg", "ffprobe", "node")),
+    import setup
+    manque = setup.missing()  # outils, paquets, skills et modèle : pas seulement ffmpeg et node
+    out(ok=True, installe=not manque, manque=manque, python=pyenv.command(),
         cles={"gemini_voix": bool(env_key("GEMINI_API_KEY")), "fish_audio": bool(env_key("FISH_API_KEY")), "pixabay": bool(env_key("PIXABAY_API_KEY")),
               "groq": bool(env_key("GROQ_API_KEY"))},
         marques=brands, marques_recentes=recent_brands(), projets_recents=jobs, telechargements_recents=recent,
@@ -189,4 +191,5 @@ def main():
 
 
 if __name__ == "__main__":
+    pyenv.enter()
     main()

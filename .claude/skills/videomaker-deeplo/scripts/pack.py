@@ -78,7 +78,7 @@ UNIT = {"euros": " €", "euro": " €", "€": " €", "%": " %", "pourcent": "
 
 
 def deac(s):
-    s = unicodedata.normalize("NFD", s.lower().replace("œ", "oe"))
+    s = unicodedata.normalize("NFD", s.lower().replace("œ", "oe").replace("’", "'"))  # « d’abord » = « d'abord »
     return "".join(c for c in s if unicodedata.category(c) != "Mn")
 
 
@@ -118,6 +118,16 @@ def anchor(words, w):
     return w["w"].strip(".,;:!?…«»\"()"), n
 
 
+def beat_start(words, b):
+    """Instant où un temps fort arrive (mot + occurrence)."""
+    k, n = key(b["word"]), 0
+    for w in words:
+        n += key(w["w"]) == k
+        if n == b.get("occurrence", 1):
+            return w["start"]
+    return 0.0
+
+
 def text_of(ws):
     return " ".join(w["w"] for w in ws).strip()
 
@@ -128,6 +138,10 @@ def strong(ws):
     for i in cands:
         if re.search(r"\d", ws[i]["w"]) or key(ws[i]["w"]) in NUMW and key(ws[i]["w"]) not in ("un", "une"):
             return i
+    for i in cands:  # un outil ou une marque connue : c'est le mot que l'on cherche des yeux
+        if key(ws[i]["w"]).split("'")[-1] in TOOLS and key(ws[i]["w"]) != "make":
+            return i
+    cands = [i for i in cands if key(ws[i]["w"]) not in FLAT] or cands
     return max(cands, key=lambda i: len(key(ws[i]["w"]))) if cands else 0
 
 
@@ -140,8 +154,69 @@ def lead_strip(ws):
     return ws
 
 
+# mots pleins mais sans relief : jamais le mot mis en couleur s'il y en a un autre
+FLAT = {"permet", "permettent", "permettre", "different", "differents", "differente", "differentes", "nouveau", "nouvelle",
+        "nouveaux", "nouvelles", "plusieurs", "notamment", "vraiment", "simplement", "directement", "egalement", "toujours",
+        "beaucoup", "creer", "cree", "mettre", "faire", "utiliser", "avoir", "etre", "c'est", "certains", "certaines", "quelques",
+        "quelque", "autre", "celui-ci", "celle-ci", "ensuite", "plupart", "pouvez", "pouvoir", "dirais", "trouve", "voila"}
+FILL = {"en", "fait", "du", "coup", "notamment", "euh", "voila", "quoi", "donc", "bref", "enfin", "genre", "bon", "alors", "aussi"}
+ARTICLE = {"des", "du", "de", "un", "une", "le", "la", "les", "vos", "tes", "nos", "mes", "ses"}
+
+
+def core(ws):
+    """Le propos sans son amorce : « Ça permet aussi de faire des sous-titres » -> « des sous-titres »,
+    « il permet, notamment, d'économiser une heure » -> « économiser une heure », « c'est des… » -> « des… »."""
+    ws = lead_strip(ws)
+    ks = [key(w["w"]) for w in ws]
+    if len(ks) > 2 and ks[0] == "c'est" and ks[1] in ("des", "du"):
+        return ws[1:]
+    if len(ks) < 4 or ks[0] not in ("il", "elle", "ca", "cela", "qui", "on", "ils", "elles") or not ks[1].startswith("permet"):
+        return ws
+    i = 2
+    while i < len(ks) and ks[i] in FILL | {"vous", "nous", "te", "de"}:
+        i += 1
+    if i >= len(ks) - 1:
+        return ws
+    verb = ks[i][2:] if ks[i].startswith("d'") else ks[i]
+    if verb in ("faire", "mettre", "utiliser", "creer", "avoir", "integrer", "ajouter", "generer", "obtenir") and ks[i + 1] in ARTICLE:
+        return ws[i + 1:]
+    return [{**ws[i], "w": re.sub(r"(?i)^d['’]", "", ws[i]["w"])}] + ws[i + 1:]
+
+
+def clauses(ws, max_dur=4.2):
+    """Une phrase longue dit plusieurs choses : coupée à ses virgules, un visuel par idée (sinon le même titre reste
+    affiché pendant qu'on parle d'autre chose). Énumérations, étapes et « numéro N » restent entières."""
+    if ws[-1]["end"] - ws[0]["start"] <= max_dur or ordinal(ws) or step_split(ws) or items_of(ws):
+        return [ws]
+    parts, cur = [], []
+    for w in ws:
+        cur.append(w)
+        if re.search(r"[,;:]$", w["w"]):
+            parts.append(cur)
+            cur = []
+    if cur:
+        parts.append(cur)
+    res = [p for p in parts if not all(key(w["w"]) in FILL for w in p)]  # « en fait, » : rien à montrer
+    span = lambda p: p[-1]["end"] - p[0]["start"]
+    while len(res) > 1:  # un bout trop court rejoint son voisin le plus court
+        i = min(range(len(res)), key=lambda j: span(res[j]))
+        if span(res[i]) >= 1.2 and len(res[i]) >= 3:
+            break
+        j = min((x for x in (i - 1, i + 1) if 0 <= x < len(res)), key=lambda x: span(res[x]))
+        a, b = min(i, j), max(i, j)
+        res[a:b + 1] = [res[a] + res[b]]
+    return res or [ws]
+
+
+def pair_of(ws):
+    """« des composants, du motion design » (2 choses courtes avec article) -> les 2, sinon None."""
+    t = re.split(r",\s*(?:et\s+)?|\s+et\s+", text_of(core(ws)).rstrip(".!?…, "))
+    ok = len(t) == 2 and all(1 < len(p.split()) <= 4 and deac(p.split()[0]) in ("des", "du", "une", "un", "le", "la", "les") for p in t)
+    return [p[:1].upper() + p[1:] for p in t] if ok else None
+
+
 def accent(ws, max_words=7):
-    ws = short(lead_strip(ws), max_words)
+    ws = short(core(ws), max_words)
     j = strong(ws)
     t = [w["w"].strip(".…") for w in ws]
     t[-1] = t[-1].rstrip(",;:")
@@ -256,9 +331,11 @@ def items_of(ws):
     t = text_of(ws).rstrip(".!?…")
     parts = [p.strip() for p in re.split(r",\s*|\s+(?:et|ni|ou)\s+(?=\S)", t) if p.strip()]
     parts = [re.sub(r"(?i)^(et|ou|puis|mais)\s+", "", p_) for p_ in parts]
-    neg = re.search(r"\b(pas de|pas d'|ni|sans)\b", t, re.I)
+    neg = re.search(r"\b(pas de|pas d['’]|ni|sans)\b", t, re.I)
     if len(parts) >= 4 and len(parts[0].split()) > 4 and all(len(p.split()) <= 4 for p in parts[1:]):
         parts[0] = parts[0].split()[-1]  # « On le connecte à Notion, Gmail, Slack et Figma » -> Notion, Gmail, Slack, Figma
+    if not neg and any(key(p.split()[0]) in ("qui", "que", "par", "en", "si", "quand", "comme", "mais", "je", "tu", "il", "on") for p in parts):
+        return None  # « Par contre, qui sont, situées un peu… » : des morceaux de phrase, pas une liste
     if len(parts) >= 3 and all(len(p.split()) <= 4 for p in parts):
         return parts
     if neg and len(parts) >= 2 and all(len(p.split()) <= 5 for p in parts):
@@ -286,7 +363,7 @@ def step_split(ws):
 def neg_item(it):
     """« ni de maquillage » / « de maquillage » -> « Pas de maquillage »."""
     it = re.sub(r"(?i)^ni\s+", "", it.strip())
-    if re.match(r"(?i)(de\s|d')", it):
+    if re.match(r"(?i)(de\s|d['’])", it):
         it = "pas " + it
     return it[:1].upper() + it[1:]
 
@@ -549,7 +626,7 @@ def draft_panels(sents, words, chapters, brand=None):
         beats.append(b)
 
     def clean(ws):
-        t = text_of(short(lead_strip(ws), 5)).rstrip(".,;:!?…")
+        t = text_of(short(core(ws), 5)).rstrip(".,;:!?…")
         return t[:1].upper() + t[1:]
 
     def plain(ws):
@@ -585,18 +662,20 @@ def draft_panels(sents, words, chapters, brand=None):
                 plain(s_)
         run.clear()
 
-    for ws in sents:
+    for ws in [c for s_ in sents for c in clauses(s_)]:
         if len(ws) < 2:
             continue
         k0 = key(ws[0]["w"])
         o = ordinal(ws)
+        pair = pair_of(ws)
         if o:
             ords[ws[0]["start"]] = o
         steps = step_split(ws)
-        rich = bool(o or steps or number(ws) or items_of(ws) or k0 in CTA or k0 in STEP or k0.startswith("d'abord"))
+        rich = bool(o or steps or pair or number(ws) or items_of(ws) or k0 in CTA or k0 in STEP or k0.startswith("d'abord"))
         if not rich and beats and not run and ws[0]["start"] - beats[-1]["_t"] < 1.8:
             continue  # un temps fort toutes les 1,8 s au plus
-        if not rich and len(short(lead_strip(ws), 6)) < 3:
+        said = short(core(ws), 6)
+        if not rich and len(said) < (2 if len(core(ws)) < len(lead_strip(ws)) else 3):
             continue  # « il permet » : rien à montrer
         if not steps and (k0 in STEP or k0.startswith("d'abord")):
             run.append(ws)
@@ -639,8 +718,11 @@ def draft_panels(sents, words, chapters, brand=None):
                 head, items = [items[0]], items[1:]
             add({"type": "check", "word": w, "occurrence": n, "title": head[0] if head else "",
                  "items": [{"text": neg_item(it) if neg else it[:1].upper() + it[1:],
-                            "icon": "ban" if neg and re.match(r"(?i)(pas|ni|sans|de\s|d')", it) else (icon_for([{"w": x} for x in it.split()]) or "circle-check")}
+                            "icon": "ban" if neg and re.match(r"(?i)(pas|ni|sans|de\s|d['’])", it) else (icon_for([{"w": x} for x in it.split()]) or "circle-check")}
                            for it in items[:4]]}, ws)
+        elif pair:
+            add({"type": "check", "word": w, "occurrence": n, "title": "",
+                 "items": [{"text": it, "icon": icon_for([{"w": x} for x in it.split()]) or "circle-check"} for it in pair]}, ws)
         elif o:  # « Numéro 1, Perplexity, pour chercher… » : le titre vient du propos, posé sur « Numéro »
             add({"type": "title", "word": w, "occurrence": n, "text": accent(body), **({"icon": icon_for(body)} if icon_for(body) else {})}, ws)
         else:
@@ -853,9 +935,18 @@ def draft(job_name, slug, pack="auto"):
     kinds = {}
     for b in beats:
         kinds[b.get("type", "plan")] = kinds.get(b.get("type", "plan"), 0) + 1
-    out(ok=True, pack=pack, fichier=str(dst), temps_forts=len(beats), types=kinds, a_completer=todo,
-        suite="relis chaque temps fort (textes courts, vrais chiffres, chapitres, requêtes anglaises), remplace les TODO, "
-              "puis fetch / pick et build")
+    rel, last = [], words[-1]["end"]  # de quoi relire sans ouvrir la vidéo : instant, durée, texte affiché, texte dit
+    at = [beat_start(words, b) for b in beats]
+    for b, a_, e_ in zip(beats, at, at[1:] + [last]):
+        shown = b.get("text") or b.get("title") or b.get("caption") or b.get("label") or ", ".join(
+            str(i.get("text") or i.get("label")) for i in b.get("items", []) if isinstance(i, dict))
+        rel.append({"a": round(a_, 1), "dure": round(e_ - a_, 1), "type": b.get("type", "plan"), "affiche": shown,
+                    "dit": text_of([w for w in words if a_ <= w["start"] < e_])})
+    longs = [r["a"] for r in rel if r["dure"] > 5]
+    out(ok=True, pack=pack, fichier=str(dst), temps_forts=len(beats), types=kinds, a_completer=todo, relecture=rel,
+        trop_longs=longs, suite="BROUILLON : réécris chaque texte (compare « affiche » et « dit » : 3 à 6 mots qui portent l'idée, pas "
+        "le début de la phrase), ajoute un temps fort dans chaque instant de trop_longs, varie les types (liste, chiffre, outil, "
+        "maquette), vrais chiffres, remplace les TODO, puis fetch / pick et build")
 
 
 def main():

@@ -6,12 +6,29 @@ Tapez `/videomaker-deeplo` : quelques questions à choix, puis un aperçu.
 
 <p align="center"><img src="docs/apercu.gif" width="300" alt="Aperçu : accroche animée, explainer, actu, infographie, montage d'ambiance, journal de chantier"></p>
 
+## Installation
+
+**Ce qu'il faut** : [Claude Code](https://claude.com/claude-code) avec un abonnement Claude, un ordinateur sous Windows 10 ou 11
+(sur Mac et Linux l'installation est prévue, mais pas encore testée par nous : dites-nous si ça coince), environ 6 Go
+libres. Le montage, les sous-titres et la musique sont gratuits et se font sur votre ordinateur.
+
+1. **Récupérez le dossier** : bouton vert « Code » en haut de cette page, puis « Download ZIP », et décompressez-le où vous
+   voulez garder vos vidéos. Avec Git : `git clone https://github.com/GaryDeeplo/videomaker-deeplo.git`.
+2. **Ouvrez ce dossier dans Claude Code** (c'est lui, le dossier de travail).
+3. **Envoyez** : « Lis INSTALL.md et installe tout. » Claude vérifie votre machine, dit ce qui manque, attend votre accord,
+   puis installe et rend une vidéo de test de 4 secondes. Comptez 15 à 30 minutes selon votre connexion.
+4. **Tapez `/videomaker-deeplo`** et décrivez votre première vidéo.
+
+Une clé Gemini gratuite sert à la voix off de synthèse ; tout le reste marche sans aucune clé. Un problème ?
+[Ouvrez une « Issue »](https://github.com/GaryDeeplo/videomaker-deeplo/issues) avec le message affiché.
+
 ## Ce que ça fait
 
 | Vous donnez | Vous recevez |
 |---|---|
 | Plusieurs **petits clips** filmés au téléphone, dans le désordre | Une seule vidéo dans l'ordre du propos, avec la meilleure prise de chaque phrase |
 | Un **rush face caméra** (même avec des ratés et des reprises) | Un reel serré : meilleures prises, blancs, « euh » et bégaiements coupés, sous-titres mot à mot, zooms sur les mots forts, titre géant derrière vous, bruitages, musique qui s'efface quand vous parlez, et vos photos (ou des images et vidéos Pixabay) qui illustrent ce qui est dit |
+| **Une photo + une blague** en deux phrases | Un mème de 8 s qui boucle sans que la reprise se voie : la photo prend vie (pluie, eau, lumières), le texte évite les visages, la musique boucle aussi |
 | Des **photos + une idée** (ou un texte) | Une vidéo animée dans vos couleurs, avec voix off, sous-titres et musique ; pas assez de photos ? des images et vidéos d'ambiance Pixabay |
 | Une **longue vidéo** (interview, webinaire, live) | 3 à 5 shorts qui se comprennent seuls, avec un titre d'accroche |
 | Une vidéo déjà faite | Sa version **sous-titrée en néerlandais ou en anglais** (accroche et post traduits aussi) |
@@ -47,7 +64,7 @@ lui-même où les placer à partir de ce qui est dit ; vous gardez ou retirez. T
 
 ## Comment s'en servir
 
-1. Ouvrez ce dossier dans Claude Code (première fois : « Lis INSTALL.md et installe tout »).
+1. Ouvrez ce dossier dans Claude Code.
 2. Demandez, par exemple :
    - « Monte ce rush pour un reel Instagram : `C:\…\video.mp4` »
    - « Fais une vidéo de 30 s pour présenter la boutique avec ces photos : `C:\…\photos\` »
@@ -60,6 +77,7 @@ lui-même où les placer à partir de ce qui est dit ; vous gardez ou retirez. T
    - « Ajoute des motions sur les chiffres » · « Mets un compteur sur 1 200 clients et des confettis à la fin »
    - « Fais les 3 vidéos du lot en FR et NL, en 9:16 et 1:1 » (`templates/lot-exemple.json`)
    - « Fais le journal de chantier de cette semaine avec ces clips » · « Ouvre avec une accroche style plan technique »
+   - « Fais un mème avec cette photo, propose-moi trois blagues sur mon métier »
    - « Fais une infographie avec ces chiffres : … » · « Monte mon rush tech en écran partagé, avec les logos des outils »
 3. Claude montre ce qu'il compte faire (coupes, storyboard), puis un aperçu. Vous corrigez en français.
 4. « Livre-la » : les fichiers arrivent dans `jobs/<date>-<client>-<sujet>/renders/livraison/`.
@@ -74,7 +92,7 @@ complète à lui envoyer (cadrage, lumière, son, quoi dire, plans à filmer, co
 ## Bon à savoir
 - **Rien n'est inventé** : pas de faux avis, de faux chiffres ni de fausses promotions. Les textes proposés par Claude
   sont des brouillons à valider.
-- **Vos fichiers restent sur votre ordinateur** : la transcription est locale. Seuls les textes de la voix off de synthèse partent chez Google (Gemini) ou Fish Audio.
+- **Vos fichiers restent sur votre ordinateur** : la transcription est locale, vos vidéos (`jobs/`) et vos clés (`.env`) ne partent jamais sur GitHub. Seuls les textes de la voix off de synthèse partent chez Google (Gemini) ou Fish Audio.
 - **Images de banque** (Pixabay, clé gratuite dans `.env`) : ambiance seulement, jamais présentées comme votre
   boutique, votre équipe ou votre produit ; crédits livrés.
 - **Hésitations** : les « euh », bégaiements et longs blancs sont retirés ; les « du coup », « en fait »… ne le sont que
@@ -85,12 +103,6 @@ complète à lui envoyer (cadrage, lumière, son, quoi dire, plans à filmer, co
   micro, ou le son d'une vidéo) sur lequel les scènes se calent toutes seules.
 - **Voix clonée** : uniquement la vôtre ou celle d'une personne qui a donné son accord écrit.
 - Rendu : 3 à 4 minutes par format pour une vidéo de 30 secondes ; un aperçu rapide (15 i/s) prend 40 % de moins.
-
-## Mises à jour (équipe Deeplo)
-Le projet est sur un dépôt Git privé. Première fois : `git clone <adresse du dépôt>`, puis
-« Lis INSTALL.md et installe tout ».
-Ensuite, pour récupérer les nouveautés : « Mets le video maker à jour » (Claude fait `git pull`).
-Vos vidéos (`jobs/`) et vos clés (`.env`) ne partent jamais sur GitHub.
 
 ## Dossiers
 `jobs/` vos vidéos · `brands/` vos chartes · `library/` les animations validées (galerie : `library/index.html`) ·

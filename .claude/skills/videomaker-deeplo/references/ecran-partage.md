@@ -35,7 +35,8 @@ pendant / après / à vous) pour l'explainer ; maquettes quand la phrase en parl
 recherche, classement, messages -> chat, audit -> progression, site -> navigateur, 4 outils et plus -> étoile
 d'icônes) ; « numéro 3 », « le deuxième conseil » -> en-tête « 3 SUR 5 ».
 Infographie : `pack.py draft <job> <slug> --pack infographie` écrit `<slug>_data.json` (nombres en chiffres ou en
-lettres : « mille huit cents », « soixante-quatre pour cent »). **C'est un brouillon : relis-le** — textes courts et
+lettres : « mille huit cents », « soixante-quatre pour cent »). **C'est un brouillon : relis-le** (`relecture` :
+texte affiché et phrase dite côte à côte ; `trop_longs` : instants où le même visuel dépasse 5 s, à découper) — textes courts et
 naturels, vrais chiffres, un visuel un temps fort sur deux, `TODO` remplacés (requêtes, horaires réels) — puis fetch /
 pick et le build du pack.
 

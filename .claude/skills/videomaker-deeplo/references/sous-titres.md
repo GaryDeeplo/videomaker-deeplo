@@ -49,7 +49,7 @@ Détections en cache dans `work/<vidéo>_visages.json` (partagé avec `reframe.p
 
 ## Réglages des sous-titres (mise à jour)
 - Sans text.captionMaxWords, la taille des groupes suit le style (impact 3, geant 4, editorial 5, karaoke / souligne / minimal 6, bulle 8, sinon 4) ; plafond en caractères par style (text.captionMaxChars pour forcer). ? et ! gardés (espace insécable), « de la », « 20 % », « 4 à 7 » jamais coupés en fin de ligne, nombres entiers (« 50 000 »). Taille mesurée (2 lignes, une taille par vidéo).
-- Fond clair sous un sous-titre (ciel, mur blanc) : mesuré groupe par groupe, voile sombre ou encre sombre (editorial) automatiques (text.captionLight: false pour couper, text.captionLightAt: 170). Accent trop sombre sur vidéo sombre : éclairci tout seul.
+- Fond clair sous un sous-titre (ciel, mur blanc) : mesuré groupe par groupe, voile sombre ou encre sombre (editorial) automatiques (text.captionLight: false pour couper, text.captionLightAt: 170). Un seul traitement par vidéo : dès 20 % des groupes concernés, fond sombre sous TOUS (mots à venir en grisé, boîte à la largeur du texte) ; en dessous, aucun fond et ombre renforcée sur ces groupes-là. text.captionBox: true | false impose l'un ou l'autre ; rapport : `sous_titres_boite`. Accent trop sombre sur vidéo sombre : éclairci tout seul.
 - text.editorialColor: "degrade" -> mot fort editorial en dégradé clair -> accent.
 - En 1:1 / 16:9, sous-titres ancrés en bas (8 % de la hauteur).
 - Chaque monteur écrit work/<slug>_build.json {"script", "args": [...]} : les options validées, rejouées par deliver.py dans chaque format.

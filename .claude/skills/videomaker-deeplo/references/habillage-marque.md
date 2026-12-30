@@ -21,8 +21,8 @@ téléphone), `publication` (jours / heure de publication pour `post.py date`) e
 accentColor, softColor, logo, `logoBlend: multiply` pour un logo sur fond blanc), `text`, `music`, `voice`
 (geminiVoice, geminiStyle, pronunciation, fishVoice), `transcribe.vocabulary`, `branding`, `hook`.
 `new_job.py` répond `charte: "trouvée" | "absente"` : absente -> la liste `marques` et la plus `proche` ; corrige
-`brand` dans `job.json` ou crée la charte avant de monter (sinon la vidéo sort sans charte). `tools/selftest.py`
-vérifie les couleurs et les fichiers de police / logo de chaque charte.
+`brand` dans `job.json` ou crée la charte avant de monter (sinon la vidéo sort sans charte).
+Vérifie que les couleurs sont en hexadécimal et que les fichiers de police et de logo existent.
 
 ## Réglages connus (profil.json, par marque ET par parcours)
 `python .claude/skills/videomaker-deeplo/scripts/onboard.py profil --marque <m> --parcours <p> format=… style=… reseaux=a,b musique=… broll=oui|non sous_titres=oui|non ton=… public=… cta="…" voix=… accroche=… accroche_style=…`

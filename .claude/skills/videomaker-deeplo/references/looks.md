@@ -3,7 +3,7 @@
 Chaque look est un réglage de `jobs/<job>/config.json` + des options de `build_composition.py`. Les options passées en
 ligne de commande sont gardées dans `work/<slug>_build.json` et rejouées à la livraison.
 
-## Tuto cartes (style TikTok « tuto », référence `jobs/_references/tiktok-demande`)
+## Tuto cartes (style TikTok « tuto »)
 Un mot énorme à la fois, cartes au milieu sur la vidéo floutée, retour au visage net entre deux cartes.
 ```json
 {"visual": {"layout": "cards", "panelTheme": "glass", "cardsBlur": true, "cardsMax": 4},

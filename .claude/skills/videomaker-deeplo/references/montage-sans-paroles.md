@@ -29,6 +29,22 @@ python .claude/skills/videomaker-deeplo/scripts/build_footage.py <job> <slug> [-
   (0 = gauche, 1 = droite) sur un plan pour imposer, `"focus": false` dans le plan pour recadrer au milieu. Vérifie sur
   le snapshot.
 - **Avant / après** : `compare` avec deux clips filmés du même endroit -> volet qui découvre l'après.
+- **Passage, cadrage, bandes noires** : `"from": 13.4` impose le passage (secondes dans le clip) ; une source qu'il faudrait
+  agrandir plus de 2,2 fois (clip carré, vieux téléphone) passe seule en image entière sur fond flouté (net) au lieu d'un
+  recadrage flou, `"fit": "cover"` sur le plan pour forcer ; bandes noires incrustées (vidéo déjà montée) retirées seules,
+  seulement si elles sont noir pur, uniformes et symétriques (une scène de nuit n'en est pas). Rapport : `fond_flou`, `bandes_noires`.
+- **Mot géant derrière la personne** : `"giant": "SPORT"` sur un plan (`scripts/giant.py`). Le détourage est CONTRÔLÉ :
+  refusé s'il couvre plus de la moitié de l'image, s'il a de longs bords droits (il a pris une vignette, un écran), si le
+  haut du sujet est tranché à plat (tête coupée par une vignette d'appel : derrière, la coupe se verrait) ou si sa plus
+  grande forme fait moins de 12 % de la hauteur (un objet, pas une personne). La hauteur du mot est MESURÉE : aucune
+  lettre cachée à plus de 25 % en moyenne ni 55 % sur une image (« SPORT » qui perd son S se lit « PORT »), effet derrière
+  visible (≥ 3 % caché). Sinon le mot passe devant, hors de la tête, sur la zone la plus calme de l'image. Rapport :
+  `mot_geant` dit « derrière, 8 % du mot caché » ou « devant : <raison> ». `"giant_avoid_top": 0.19` au niveau du plan
+  si un habillage occupe le haut. ZONE SÛRE : le mot ne va jamais sous l'en-tête de la plateforme ni sous le pseudo et la
+  légende (`face.PLATEFORMES`, clé `ui` ; `"platform"` du plan ou `--plateforme`, défaut `tous` = bas à 1480 px), et un
+  `"y"` posé à la main y est ramené (le rapport dit « remonté de N px ») ; `"safe": false` sur le mot pour passer outre.
+  Un habillage ajouté par un patch du job (horloge, logo) n'est pas contrôlé : le poser sous `top`. Regarde quand même
+  le snapshot de chaque plan.
 - **Reel sans parole (musique + texte)** : `"bubble": "On dirait que tes vidéos sont faites *par IA*"` (ou une liste de
   2-3) sur un plan -> bulles blanches qui arrivent comme des messages sur les temps de la musique, la 2e de l'autre côté ;
   `*mot*` en couleur. Pas de voix : regardable sans le son, traduisible par le seul texte. Fin : bloc `commente-mot`

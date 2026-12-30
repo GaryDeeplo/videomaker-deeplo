@@ -13,6 +13,13 @@ work/<slug>_footage.json (premier jet : footage.py plan) :
               "bubble": "On dirait que tes vidéos sont faites *par IA*"}],
    "compare": [{"before": "IMG_0101.mp4", "after": "IMG_0990.mp4", "label": "Avant / Après", "dur": 3.2, "after_item": 5}]}
 seg = n° du passage mesuré (0 = le meilleur) ; timelapse = accéléré du clip entier (caméra posée) ; dur = durée à l'écran.
+"from": secondes dans le clip = passage imposé (gagne sur seg) ; "fit": "cover" | "blur" par plan (sinon : une source qu'il
+faudrait agrandir plus de 2,2 fois passe seule en image entière sur fond flouté, nette) ; bandes noires incrustées retirées
+seules (noir pur, uniformes, symétriques). "giant": "SPORT" (ou {"text", "small": "petite ligne au-dessus", "mode": "auto|front", "y"}) = mot géant derrière
+la personne détourée, placé par giant.py (détourage contrôlé, aucune lettre cachée à plus de 25 %, sinon devant) ;
+"giant_avoid_top" (part de la hauteur) au niveau du plan si un habillage occupe le haut. Le mot reste dans la zone sûre
+de la plateforme ("platform" du plan ou --plateforme : tous | reels | tiktok | shorts), même avec un "y" à la main
+("safe": false sur le mot pour s'en affranchir).
 Voix off : storyboard -> voice.py (Gemini, Fish ou --file) -> build_text.py avec le même slug : les plans changent alors sur
 les débuts de phrases (ou sur "word"), la vidéo dure le temps de la voix et les sous-titres s'affichent.
 Sans voix : musique (add_music.py) et durées du plan. Le son des clips n'est pas gardé (machines, vent).
@@ -43,11 +50,41 @@ JITTER_MIN = 1.0  # tremblement de la caméra (footage.camera_jitter, px sur 320
 
 BT709 = ["-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
 
-def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=False, ramp=None):
+def letterbox(src, start, length):
+    """Bandes noires incrustées dans l'image (vidéo déjà montée, capture) : -> (w, h, x, y) de l'image utile, ou None.
+    Mesurées par cropdetect sur le passage ; ignorées si elles font moins de 4 % de la hauteur ou de la largeur."""
+    r = subprocess.run(["ffmpeg", "-v", "info", "-ss", f"{start:.3f}", "-t", f"{min(length, 3.0):.3f}", "-i", str(src),
+                        "-vf", "cropdetect=24:2:0", "-f", "null", "-"], capture_output=True, text=True, errors="replace")
+    found = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)
+    if not found:
+        return None
+    from collections import Counter
+    w, h, x, y = (int(v) for v in Counter(found).most_common(1)[0][0])
+    sw, sh = (int(v) for v in subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                              "-of", "csv=p=0", str(src)], capture_output=True, text=True).stdout.strip().split(",")[:2])
+    if h >= sh * 0.96 and w >= sw * 0.96:
+        return None
+    # une scène sombre (nuit, fond flou) n'est pas une bande : les bandes sont symétriques, noir pur et uniformes sur tout le passage
+    if abs(y - (sh - y - h)) > 0.02 * sh or abs(x - (sw - x - w)) > 0.02 * sw:
+        return None
+    p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{min(length, 3.0):.3f}", "-i", str(src), "-vf", "fps=2",
+                        "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+    n = len(p.stdout) // (sw * sh)
+    if not n:
+        return None
+    g = np.frombuffer(p.stdout[:n * sw * sh], np.uint8).reshape(n, sh, sw)
+    bars = [g[:, :y], g[:, y + h:]] if y > 0 else [g[:, :, :x], g[:, :, x + w:]]
+    if any(b.size == 0 or b.max() > 28 or b.std() > 3.5 for b in bars):
+        return None
+    return (w - w % 2, h - h % 2, x, y)
+
+
+def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=False, ramp=None, crop=None):
     """Extrait [start, start + length] du clip, accéléré, au format W × H (recadré, ou image entière sur fond flouté).
     focus : position du sujet de gauche (0) à droite (1), mesurée par footage.subject_x ; le recadrage le garde dans
-    l'image au lieu de couper au milieu. stab : stabilisation en deux passes (vidstab) d'un passage filmé à main levée."""
-    key = hashlib.md5(f"{src}|{start:.2f}|{length:.2f}|{speed}|{W}x{H}|{fit}|{focus}|{stab}|{ramp}".encode()).hexdigest()[:10]
+    l'image au lieu de couper au milieu. stab : stabilisation en deux passes (vidstab) d'un passage filmé à main levée.
+    crop : (w, h, x, y) de l'image utile quand la source a des bandes noires (letterbox)."""
+    key = hashlib.md5(f"{src}|{start:.2f}|{length:.2f}|{speed}|{W}x{H}|{fit}|{focus}|{stab}|{ramp}|{crop}".encode()).hexdigest()[:10]
     d = job / "assets" / "footage"
     d.mkdir(parents=True, exist_ok=True)
     dst = d / f"{Path(src).stem[:24]}-{key}.mp4"
@@ -76,7 +113,8 @@ def render_clip(job, src, start, length, speed, W, H, fit, focus=None, stab=Fals
         before, after = camera_jitter(raw), camera_jitter(sta)
         used = after < 0.6 * before  # gardée seulement si elle tremble nettement moins (sinon le sujet a trompé l'outil)
         inp = ["-i", str(sta if used else raw)]
-    sp = f"setpts=PTS/{speed}," if speed != 1 else ""
+    lb = f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]}," if crop else ""  # bandes noires retirées d'abord
+    sp = lb + (f"setpts=PTS/{speed}," if speed != 1 else "")
     if fit == "blur":
         vf = (f"[0:v]{sp}split[a][b];[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:3,eq=brightness=-0.08[bg];"
               f"[b]scale={W}:{H}:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,fps=30,format=yuv420p")
@@ -125,6 +163,7 @@ def main():
     ap.add_argument("--style", choices=STYLES, default=None, help="style des sous-titres (défaut : text.captionStyle)")
     ap.add_argument("--fit", choices=["cover", "blur"])
     ap.add_argument("--no-outro", action="store_true")
+    ap.add_argument("--plateforme", choices=["tous", "reels", "tiktok", "shorts"], help="zone sûre des mots géants (défaut : plan.platform, sinon tous)")
     ap.add_argument("--lang", help="sous-titres traduits (translate.py apply) : nl, en…")
     ap.add_argument("--no-captions", action="store_true", help="sans sous-titres (couverture)")
     ap.add_argument("--accroche", help="accroche animée de 3 s en ouverture (papier, plan, neon… ; ou plan.hook)")
@@ -252,23 +291,73 @@ def main():
                     elif float(np.mean(prof)) < 1.2 and sc["duration"] >= d * 1.6 + 0.2:
                         speed, need = 1.6, d * 1.6 + 0.1  # rien ne bouge : légèrement accéléré
                         st = min(max(0.0, mid - need / 2), max(0.0, sc["duration"] - need))
+        if "from" in o:  # passage imposé (secondes dans le clip) : gagne sur le passage mesuré
+            st = min(max(0.0, float(o["from"])), max(0.0, sc["duration"] - 0.3))
+            need = min(sc["duration"] - st, d * speed + 0.1)
+            ramp = None
+            if need < d * speed:
+                speed = max(0.5, need / d)
+        # bandes noires incrustées dans la vidéo (montage refait, capture) : retirées avant le recadrage, sinon elles restent à l'écran
+        box = letterbox(src, st, need)
+        cw, ch = (box[0], box[1]) if box else (sc["width"], sc["height"])
+        # source trop petite pour remplir le cadre (plus de 2,2 fois agrandie) : image entière sur fond flouté, nette, plutôt qu'un recadrage flou
+        fit_i = o.get("fit") or fit
+        up = max(W / cw, H / ch)
+        if fit_i == "cover" and "fit" not in o and up > 2.2 and abs(cw / max(1, ch) - W / H) > 0.15:
+            fit_i = "blur"
         # main levée : stabilisé si le passage tremble (mesure du scan) ; recadrage : fenêtre posée sur le sujet mesuré
         if "stab" in o:
             stab = bool(o["stab"])
         else:
             stab = plan.get("stab", "auto") == "auto" and not o.get("timelapse") and camera_jitter(src, st, need) >= JITTER_MIN
         focus = None
-        if fit != "blur" and abs(sc["width"] / max(1, sc["height"]) - W / H) > 0.15:
+        if fit_i != "blur" and abs(cw / max(1, ch) - W / H) > 0.15:
             if isinstance(o.get("focus"), (int, float)):
                 focus = float(o["focus"])
             elif o.get("focus", plan.get("focus", "auto")) == "auto":
-                focus = subject_x(src, st, need, frac=min(1.0, (W / H) / (sc['width'] / max(1, sc['height']))))
-        clip, stab = render_clip(job, src, st, need, round(speed, 3), W, H, fit, focus=focus, stab=stab, ramp=ramp)
-        rep_shot = {"stabilise": stab, "sujet_x": focus if focus not in (None, 0.5) else None, "ralenti": f"x{ramp[2]} sur le geste" if ramp else None}
+                focus = subject_x(src, st, need, frac=min(1.0, (W / H) / (cw / max(1, ch))))
+        clip, stab = render_clip(job, src, st, need, round(speed, 3), W, H, fit_i, focus=focus, stab=stab, ramp=ramp, crop=box)
+        rep_shot = {"stabilise": stab, "sujet_x": focus if focus not in (None, 0.5) else None, "ralenti": f"x{ramp[2]} sur le geste" if ramp else None,
+                    "bandes_noires": "retirées" if box else None, "fond_flou": f"source agrandie x{up:.1f} : image entière" if fit_i == "blur" and fit != "blur" else None}
         vid = f"fv{i}"
         vids.append(f'    <video id="{vid}" class="clip shotv" src="assets/footage/{clip.name}" data-start="{round(s0, 3)}" data-duration="{d}" '
                     f'data-track-index="{5 + i % 2}" muted playsinline></video>')
-        js.append(f'  tl.fromTo("#{vid}", {{ scale: 1.0 }}, {{ scale: 1.07, duration: {d}, ease: "none", immediateRender: false }}, {round(s0, 3)});')
+        # mot géant derrière la personne (giant.py : détourage contrôlé, hauteur mesurée pour rester lisible, sinon devant)
+        zoom_ids = f'"#{vid}"'
+        gw = o.get("giant")
+        if gw:
+            import giant as gi_
+            gt = gw if isinstance(gw, dict) else {"text": str(gw)}
+            top_ = float(plan.get("giant_avoid_top") or (0.2 if (o.get("label") or o.get("caption") or plan.get("series")) else 0.12))
+            if gt.get("small"):  # la petite ligne au-dessus du mot ne doit pas monter dans l'habillage du haut
+                top_ += max(G_(40), gi_.word_box(gt["text"], W, H)[0] * 0.24) * 1.15 / H
+            from face import zone_titres
+            plat_ = a.plateforme or plan.get("platform") or "tous"
+            st_, sb_, _ = zone_titres(plat_, H)  # zone sûre : ni sous l'en-tête de la plateforme, ni sous le pseudo et la légende
+            safe_ = gt.get("safe", True) is not False
+            band_ = ((0.0, max(top_, st_ / H)), (sb_ / H, 1.0)) if safe_ else ((0.0, top_), (0.86, 1.0))
+            pl = gi_.place(job, f"assets/footage/{clip.name}", 0.0, d, gt["text"], W, H, mode=gt.get("mode", "auto"), avoid=band_)
+            ks = max(G_(40), round(pl["fs"] * 0.24))  # petite ligne au-dessus du mot (« call avec mon » / COACH)
+            if gt.get("y"):
+                pl["y"] = int(float(gt["y"]) * (H if float(gt["y"]) <= 1 else 1))
+                if safe_:
+                    pl["y"], note_ = gi_.safe_y(pl["y"], pl["fs"], ks * 1.15 if gt.get("small") else 0, H, plat_)
+                    if note_:
+                        pl["raison"] += f" ; {note_}"
+            gid = f"gw{i}"
+            kick = (f'<span class="gk" style="font-size:{ks}px">{esc(gt["small"])}</span>' if gt.get("small") else "")
+            top = round(pl["y"] - pl["fs"] * 0.4 - (ks * 1.15 if kick else 0))
+            labels.append(f'    <div class="clip giant {pl["mode"]}" id="{gid}" data-start="{round(s0, 3)}" data-duration="{d}" data-track-index="{40 + i % 2}" '
+                          f'data-layout-allow-occlusion style="top:{top}px; font-size:{pl["fs"]}px">{kick}<span class="gb">{esc(gt["text"])}</span></div>')
+            if pl["cutout"]:
+                labels.append(f'    <video id="co{i}" class="clip coc" src="{pl["cutout"]}" data-start="{round(s0, 3)}" data-duration="{d}" '
+                              f'data-track-index="{44 + i % 2}" muted playsinline></video>')
+                zoom_ids += f', "#co{i}"'
+            js.append(f'  tl.fromTo("#{gid}", {{ opacity: 0, scale: 1.35, filter: "blur(18px)" }}, {{ opacity: 1, scale: 1, filter: "blur(0px)", '
+                      f'duration: 0.34, ease: "expo.out", immediateRender: false }}, {round(s0 + 0.04, 3)});')
+            js.append(f'  tl.to("#{gid}", {{ scale: 1.06, duration: {round(max(0.3, d - 0.4), 3)}, ease: "none" }}, {round(s0 + 0.38, 3)});')
+            rep_shot["mot_geant"] = f'{gt["text"]} : {pl["raison"]}'
+        js.append(f'  tl.fromTo([{zoom_ids}], {{ scale: 1.0 }}, {{ scale: 1.07, duration: {d}, ease: "none", immediateRender: false }}, {round(s0, 3)});')
         if i:
             js.append(f'  tl.fromTo("#flash", {{ opacity: 0.35 }}, {{ opacity: 0, duration: 0.18, ease: "power2.out", immediateRender: false }}, {round(s0, 3)});')
         if o.get("label") or o.get("caption"):
@@ -435,6 +524,12 @@ def main():
   #flash {{ position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 15; pointer-events: none; }}
   .shade {{ position: absolute; left: 0; right: 0; top: 0; height: 30%; background: linear-gradient(rgba(0,0,0,.45), transparent); z-index: 10; }}
   .shadeb {{ position: absolute; left: 0; right: 0; bottom: 0; height: 40%; background: linear-gradient(transparent, rgba(0,0,0,.55)); z-index: 10; }}
+  .giant {{ position: absolute; left: 0; right: 0; z-index: 3; text-align: center; font-family: {fam}, sans-serif; font-weight: 900; letter-spacing: -.04em;
+            line-height: .8; color: #fff; text-shadow: 0 {G(14)}px {G(60)}px rgba(0,0,0,.45); white-space: nowrap; }}
+  .giant.front {{ z-index: 12; }}
+  .giant .gk {{ display: block; font-weight: 700; letter-spacing: 0; line-height: 1.15; margin-bottom: .05em; }}
+  .giant .gb {{ display: block; }}
+  .coc {{ position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 4; }}
   .lab {{ position: absolute; left: {G(56)}px; top: {G(210)}px; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: {G(12)}px; }}
   .lab b {{ font: 600 {G(34)}px 'IBM Plex Mono', monospace; letter-spacing: .08em; padding: {G(8)}px {G(18)}px; background: {acc}; color: {on_acc}; border-radius: {G(8)}px; }}
   .lab span {{ font-size: {G(64)}px; font-weight: 800; line-height: 1.05; text-shadow: 0 {G(4)}px {G(18)}px rgba(0,0,0,.6); max-width: {G(900)}px; }}

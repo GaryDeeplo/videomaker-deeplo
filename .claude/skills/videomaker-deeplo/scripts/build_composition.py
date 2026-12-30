@@ -484,6 +484,13 @@ FIT_JS = r"""
     });
     const S = FIT.uniform && own.length ? Math.max(FIT.floor, Math.min.apply(null, own)) : FIT.base;
     els.forEach(function (el, i) { el.style.fontSize = Math.min(S, own[i]) + "px"; });
+    els.forEach(function (el) {  // fond sombre ajusté à la ligne la plus longue (sinon la boîte prend toute la largeur sur 2 lignes)
+      if (!el.parentNode.classList.contains("fond")) return;
+      el.style.width = "";
+      let l = 1e9, r = -1e9;
+      el.querySelectorAll(".w").forEach(function (w) { if (w.offsetWidth) { l = Math.min(l, w.offsetLeft); r = Math.max(r, w.offsetLeft + w.offsetWidth); } });
+      if (r > l) el.style.width = Math.ceil(r - l + 0.84 * parseFloat(el.style.fontSize)) + "px";
+    });
   }
   fitCaps();
   if (document.fonts && document.fonts.load) {
@@ -695,9 +702,12 @@ def _caption_js(style):
     return """
   function cap(id, st, en, ws) {
     const g = "#" + id, spans = document.querySelectorAll(g + " .w");
+    // sur fond sombre, les mots à venir sont déjà là, en grisé : sinon la boîte s'ouvre presque vide
+    const box = document.getElementById(id).classList.contains("fond");
+    if (box) tl.fromTo(g + " .in", { opacity: 0 }, { opacity: 1, duration: 0.06, ease: "power1.out", immediateRender: false }, st + 0.05);  // le groupe d'avant finit à st + 0,05
     ws.forEach(function (t, i) {
-      tl.fromTo(spans[i], { opacity: 0, scale: 0.92, y: 12 },
-        { opacity: 1, scale: 1, y: 0, duration: 0.2, ease: "back.out(1.3)", immediateRender: false }, Math.max(st, t[0] - 0.06));
+      tl.fromTo(spans[i], box ? { opacity: 0.38, scale: 1, y: 0 } : { opacity: 0, scale: 0.92, y: 12 },
+        { opacity: 1, scale: 1, y: 0, duration: box ? 0.1 : 0.2, ease: box ? "power2.out" : "back.out(1.3)", immediateRender: false }, Math.max(st, t[0] - 0.06));
     });
     tl.to(g + " .in", { opacity: 0, scale: 0.94, duration: 0.1, ease: "power2.in" }, en - 0.1);
     tl.set(g + " .in", { opacity: 0 }, en);
@@ -1352,7 +1362,21 @@ def main():
                     if f'id="{b_["id"]}"' in n_ and 'cap fond' not in n_:  # déjà sur fond sombre (gros plan) : rien à faire
                         nodes[i_] = n_.replace('class="clip cap', 'class="clip cap clair', 1)
                         break
-    dark = sorted(l_ for l_ in lums if l_ is not None and l_ <= 170)
+    # un seul traitement pour toute la vidéo : un fond qui apparaît sur un groupe et pas sur le suivant fait défaut
+    # d'affichage. Dès 20 % des groupes concernés -> fond partout ; en dessous -> aucun fond, ombre renforcée sur ceux-là.
+    # "text": {"captionBox": true | false} force l'un ou l'autre.
+    cap_box = None
+    if cap_blocks and not split and style not in ("bulle", "mono", "editorial", "geant"):
+        need = [n_ for n_ in nodes if 'class="clip cap fond' in n_ or 'class="clip cap clair' in n_]
+        force = txt.get("captionBox", "auto")
+        cap_box = force if isinstance(force, bool) else len(need) >= 0.2 * len(cap_blocks)
+        for i_, n_ in enumerate(nodes):
+            if 'class="clip cap' not in n_:
+                continue
+            plain_ = n_.replace('class="clip cap fond', 'class="clip cap').replace('class="clip cap clair', 'class="clip cap')
+            nodes[i_] = plain_.replace('class="clip cap', 'class="clip cap fond' if cap_box else 'class="clip cap ombre', 1) \
+                if cap_box or n_ != plain_ else n_
+    dark = sorted(l_ * (0.42 if cap_box else 1) for l_ in lums if l_ is not None and l_ <= 170)
     if style not in ("boite", "mono", "bulle", "editorial"):  # accent sombre sur vidéo sombre : éclairci (contraste 4,5:1)
         g_ = round(dark[len(dark) // 2]) if dark else 60
         if g_ < 110:  # vidéo sombre seulement : sur un fond moyen, l'ombre portée du texte suffit
@@ -1397,6 +1421,8 @@ def main():
              {"text-transform: uppercase; letter-spacing: 0.012em;" if style != "minimal" else "font-weight: 700;"} }}
   .cap.fond .in {{ width: fit-content; max-width: {round(W * 0.84)}px; margin: 0 auto; padding: .1em .35em .14em; border-radius: .22em;
                   background: rgba(0,0,0,.58); box-sizing: border-box; }}  /* gros plan : sous la bouche, sur fond sombre */
+  {".cap.fond .in { opacity: 0; } .cap.fond .w { opacity: .38; }" if style in ("pop", "duo", "seam") else ""}
+  .cap.ombre .in {{ text-shadow: 0 0 .06em rgba(0,0,0,.85), 0 .05em .22em rgba(0,0,0,.8), 0 .1em .6em rgba(0,0,0,.6); }}  /* groupe isolé sur fond clair */
   .cap .w {{ display: inline-block; margin: 0 0.07em; transform-origin: 50% 70%; {"opacity: 0;" if style in ("pop", "duo", "seam", "mono") else ""} }}
   {"" if style in ("editorial", "bulle", "mono") else f".cap.clair .in {{ width: fit-content; max-width: {round(W * 0.84)}px; margin: 0 auto; padding: .1em .35em .14em; border-radius: .22em; background: rgba(0,0,0,.5); box-sizing: border-box; }}  /* fond clair : voile sombre */"}
   {f".cap {{ top: auto; bottom: {cap_bottom}px; }}" if cap_bottom is not None and not split else ""}
@@ -1497,7 +1523,7 @@ def main():
         panneau=panel_rep or None,
         captions=sum(1 for n in nodes if 'class="clip cap' in n), overlays=sum(1 for n in nodes if "note" in n),
         drifts=drifts, punchs=len(cam) - drifts,
-        sous_titres_fond_clair=clairs or None, fond_sous_titres=[round(l_) for l_ in lums if l_ is not None][:60] or None, accent_sous_titres=cap_acc if cap_acc != accent else None, sous_titres_visage=face_rep, titre_derriere=behind_rep, catalogue=cat_rep, effets=fx_rep, mots=mots_rep, couleur_mots=macc if mots_rep is not None else None, outils=stack_rep, zooms=[f"{z['t']} s {z['mot']} ({z['kind']})" for z in zooms], sfx_whoosh=n_whoosh, sfx_tick=n_tick,
+        sous_titres_fond_clair=clairs or None, sous_titres_boite=cap_box, fond_sous_titres=[round(l_) for l_ in lums if l_ is not None][:60] or None, accent_sous_titres=cap_acc if cap_acc != accent else None, sous_titres_visage=face_rep, titre_derriere=behind_rep, catalogue=cat_rep, effets=fx_rep, mots=mots_rep, couleur_mots=macc if mots_rep is not None else None, outils=stack_rep, zooms=[f"{z['t']} s {z['mot']} ({z['kind']})" for z in zooms], sfx_whoosh=n_whoosh, sfx_tick=n_tick,
         suite="npx hyperframes check, puis snapshot / preview")
 
 

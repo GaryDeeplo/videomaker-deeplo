@@ -929,8 +929,9 @@ def nodes(job, beats, words, dur, T0, W, ph, vis, theme="dark", origin=(0, 0)):
                 bj.append(f'  tl.to("#{sid} .mark", {{ rotation: 45, duration: {max(0.5, d - 1.2)}, ease: "none" }}, {s0 + 1.15});')
         elif typ == "check":
             items = b.get("items", [])[:5]
+            coche = lambda it: isinstance(it, dict) and it.get("icon") in ("check", "circle-check", "badge-check")  # la case est déjà cochée
             rows = "".join(f'<div class="row r{j}"><span class="box"><i>✓</i></span>'
-                           + (f'<span class="ico">{item_icon(it)}</span>' if item_icon(it) else "")
+                           + (f'<span class="ico">{item_icon(it)}</span>' if item_icon(it) and not coche(it) else "")
                            + f'<span>{esc(item_text(it))}</span></div>' for j, it in enumerate(items))
             inner = (f'<div class="card"><div class="chead">{esc(b.get("title", ""))}</div>{rows}</div>'
                      + (f'<div class="stamp">{esc(b["stamp"])}</div>' if b.get("stamp") else ""))

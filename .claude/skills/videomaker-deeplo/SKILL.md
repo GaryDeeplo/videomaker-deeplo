@@ -2,15 +2,14 @@
 name: videomaker-deeplo
 description: >-
   VideoMakerDeeplo (Deeplo Video Maker) : monte une vidéo prête à poster pour une entreprise, un indépendant ou un
-  créateur (contenu tech compris), dans HyperFrames, à partir de rushs face caméra, de clips sans paroles (chantier,
-  ambiance, plats, événement), de photos, de chiffres, de textes ou d'idées. Accueil en questions-réponses, dérush par
-  le texte (meilleures prises, blancs et « euh » coupés), rendu choisi tout seul (écran partagé, explainer papier,
-  actu / punch, infographie chiffrée, journal de chantier) avec animations calées sur les mots dits (maquettes
-  d'interface, listes « 1 sur 5 », vrais logos d'outils, chiffres), accroches animées en 10 styles, sous-titres mot à
-  mot (11 styles), voix off Gemini gratuite ou enregistrement, musique libre de droits, charte du client, formats
-  9:16 / 1:1 / 16:9, shorts, traductions, mises à jour. Utiliser dès que l'utilisateur veut « monter une vidéo »,
-  « faire un reel », « dérusher », « mettre des sous-titres », « couper les blancs », « faire une vidéo pour <client> »,
-  « journal de chantier », « montage de mes clips », « une infographie », ou dépose un rush, ou tape /videomaker-deeplo.
+  créateur, dans HyperFrames, à partir de rushs face caméra, de clips sans paroles (chantier, ambiance, événement), de
+  photos, de chiffres, de textes ou d'idées. Questions à choix, dérush par le texte (meilleures prises, blancs et « euh »
+  coupés), rendu choisi tout seul (écran partagé, explainer, actu / punch, infographie, journal de chantier, mème photo
+  en boucle), animations calées sur les mots dits, accroches animées, sous-titres mot à mot, voix off, musique libre de
+  droits, charte du client, formats 9:16 / 1:1 / 16:9, shorts, traductions. Utiliser dès que l'utilisateur veut « monter
+  une vidéo », « faire un reel », « dérusher », « mettre des sous-titres », « couper les blancs », « une vidéo pour mon
+  client », « journal de chantier », « montage de mes clips », « une infographie », « un mème », dépose un rush, ou tape
+  /videomaker-deeplo.
 ---
 
 # VideoMakerDeeplo (Deeplo Video Maker)
@@ -19,20 +18,23 @@ Tout se lance **depuis la racine du projet** : `PYTHONUTF8=1 python .claude/skil
 (abrégé `scripts/<x>.py` dans le texte ; chaque script répond en une ligne JSON). HyperFrames se lance toujours dans un
 sous-shell, depuis le job : `( cd <job> && npx --yes hyperframes@0.9.71 check )` (`<job>` = le chemin `job`
 renvoyé par `new_job.py` ; les scripts acceptent ce chemin ou le nom du dossier dans `jobs/`). Config : `config.default.json`,
-écrasée par `brands/<marque>/brand.json` (clé `video`), puis par `jobs/<job>/config.json`. Plan et état : `PLAN.md`.
+écrasée par `brands/<marque>/brand.json` (clé `video`), puis par `jobs/<job>/config.json`.
+`python` = la valeur `python` renvoyée par `onboard.py status` (`python3` ou `.venv/bin/python` sur Mac et Linux). Commandes
+écrites pour Bash (Git Bash sous Windows) ; avec PowerShell seulement : `$env:PYTHONUTF8=1; python …`, et `Push-Location
+<job>` / `Pop-Location` à la place du sous-shell.
 Les détails de chaque sujet sont dans `references/` (une ligne « Détails : … » renvoie au bon fichier) : lis le
 fichier quand le sujet arrive, pas avant.
 
 ## Accueil (à chaque chargement du skill)
 
-1. `python .claude/skills/videomaker-deeplo/scripts/onboard.py status` (silencieux, une seconde) : installation, clés,
+1. `python .claude/skills/videomaker-deeplo/scripts/onboard.py status` (`python3` si `python` n'existe pas) : installation, clés,
    marques (`marques_recentes` : les 2 dernières utilisées), projets récents, réglages connus, dernières vidéos /
    photos de Téléchargements. Dès que la marque et le parcours sont connus :
    `onboard.py status --marque <m> --parcours <p>` (parcours : rush, sans-rush, shorts, montage, plusieurs-rushs,
-   explainer, punch, infographie, collage, ecran-partage, mots, immobilier, traduction, lot, calendrier, guide,
+   explainer, punch, infographie, collage, ecran-partage, mots, immobilier, meme, traduction, lot, calendrier, guide,
    vitrine) -> `reglages_connus` de CETTE marque et CE parcours, et `gouts_client` (retours gardés du client, valables
    tout le projet ; la demande du moment gagne toujours).
-2. `installe` faux -> propose d'abord l'installation (`INSTALL.md`), rien d'autre. `mise_a_jour.maj` vrai -> une ligne
+2. `installe` faux -> propose d'abord l'installation (`INSTALL.md` ; `manque` dit ce qui bloque), rien d'autre. `mise_a_jour.maj` vrai -> une ligne
    (« Une mise à jour du skill est disponible : <2-3 nouveautés> ») et une question à choix « Installer maintenant
    (recommandé) » / « Plus tard » ; si oui : `scripts/update.py install` puis `scripts/check.py` (chartes, projets,
    clés et motions ajoutées ne sont jamais touchés). Une seule fois par session. Hors ligne : rien à dire.
@@ -46,7 +48,7 @@ fichier quand le sujet arrive, pas avant.
      série 2, puis la 3.
    - **Série 1 — quoi et pour qui** (demande vague) : **Quoi ?** (monter une vidéo filmée · vidéo à partir de photos et
      d'un texte · découper une longue vidéo en shorts · reprendre « <projet récent> » s'il y en a un ; plusieurs clips,
-     traduire, lot, couverture, planning, guide de tournage passent par « Autre ») · **Pour quelle marque ?** (les 2
+     mème photo, traduire, lot, couverture, planning, guide de tournage passent par « Autre ») · **Pour quelle marque ?** (les 2
      `marques_recentes` · « nouvelle marque » · « sans marque » ; les autres marques de `brands/` via « Autre »).
    - **Nouvelle marque -> entretien de style** (une série, juste après) : **Ce que vous faites, pour qui ?** (« Autre »
      pour l'écrire ; ou « je décris en une phrase plus tard ») · **Couleurs ?** (tirées du logo / du site · je les donne en
@@ -128,7 +130,8 @@ fichier quand le sujet arrive, pas avant.
    l'on parle = écran partagé ; clips sans paroles = montage), les chiffres du propos (= infographie), le brief
    (informer / conseiller = explainer ; vendre, annoncer, ≤ 20 s = punch ; ton sobre ou haut de gamme = classique) et
    ce qui est dit. Après `build_text.py` : `scripts/pack.py draft <job> <slug>` écrit le premier jet des temps forts
-   (un brouillon : relis-le). L'utilisateur peut toujours dire « plutôt en punch ».
+   (un brouillon : `relecture` met côte à côte le texte affiché et la phrase dite, `trop_longs` liste les instants à
+   découper ; réécris, puis monte). L'utilisateur peut toujours dire « plutôt en punch ».
    Détails : references/ecran-partage.md, references/packs.md.
 6. **Récap en une ligne puis lancement** (« Reel 9:16 pour la boulangerie Martin, écran partagé, style boîte, musique upbeat, plans
    de coupe : je lance. Une promo ou un sujet à éviter ? dis-le maintenant. »). Ensuite plus de questions de
@@ -156,6 +159,7 @@ fichier quand le sujet arrive, pas avant.
 | Plusieurs petits clips (téléphone) | plusieurs rushs puis rush -> reel | `multi.py list` | references/derush.md |
 | Texte prévu avant de filmer | script écrit | `script.py prompteur` | references/derush.md |
 | Expliquer un service / un déroulé, sans rush | explainer papier | `build_explainer.py` | references/packs.md |
+| Une photo, une blague en deux phrases | mème photo en boucle | `meme.py --apercu` | references/meme-photo.md |
 | Photos + idée / texte, pas de rush | sans rush | un modèle de `templates/` (promo, boutique, recrutement, témoignage, produit) | references/voix-sans-rush.md |
 | Annonce / promo / récap rythmée | actu / punch | `build_punch.py` | references/packs.md |
 | Bilan, étude de cas, chiffres clés | infographie | `build_data.py` | references/packs.md |
@@ -186,7 +190,7 @@ dans `marques` / `proche` ou crée-la depuis `brands/_exemple/`), recherche dans
   « parfait » : c'est l'utilisateur qui juge. **Pas de rendu final sans accord.** Détails : references/controle-qualite.md.
 - **Sources imposées** : voix off Gemini TTS (`GEMINI_API_KEY`, gratuit) par défaut, Fish Audio (`FISH_API_KEY`,
   payant) pour cloner une voix (accord écrit de la personne), un enregistrement du client (`--file`), Kokoro local
-  (`ff_siwis`) seulement pour tester ou dépanner ; SFX = banque `sounds/` (via `real-sfx`), jamais de son synthétisé ;
+  (`ff_siwis`) seulement pour tester ou dépanner ; SFX = banque `sounds/` (fournie ; skill `real-sfx` en plus s'il est installé), jamais de son synthétisé ;
   musique = `openverse-sfx` (CC0 / CC-BY / PDM, `credits.txt` livré) ; transcription locale (faster-whisper
   large-v3-turbo), Groq seulement si l'audio peut sortir de la machine ; Parakeet (`npx hyperframes transcribe`)
   écarté : il bascule en anglais au milieu du français. Pas de connexion HeyGen ni de crédits payants sans accord
@@ -246,6 +250,16 @@ utiliser les textes envoyés : rien de confidentiel dans la voix off. Pas assez 
 --storyboard`. Intro / outro de marque : scènes `intro-marque` / `outro-marque`. Détails : references/voix-sans-rush.md,
 references/plans-de-coupe.md, references/habillage-marque.md. Explainer, punch, infographie, collage :
 references/packs.md. Clips sans paroles : references/montage-sans-paroles.md.
+
+## Parcours « mème photo en boucle »
+
+Lis `references/meme-photo.md`. Propose 3 blagues (phrase normale + chute, 4 lignes au plus), l'utilisateur choisit et
+donne la photo (verticale, place vide en haut), puis :
+```bash
+python .claude/skills/videomaker-deeplo/scripts/meme.py <job> <slug> --photo <fichier> --texte "ligne 1 | ligne 2" --texte "chute 1 | chute 2" --apercu
+python .claude/skills/videomaker-deeplo/scripts/meme.py <job> <slug> --musique <fichier>   # après accord ; sans --musique : vidéo muette, son ajouté dans l'application
+```
+Ici, pas de série 3 ni de `check` HyperFrames : la vidéo sort directement de `meme.py`, finie (-14 LUFS, reprise mesurée).
 
 ## Parcours « une longue vidéo -> plusieurs shorts »
 

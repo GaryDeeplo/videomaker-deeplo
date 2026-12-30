@@ -32,7 +32,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("job")
     ap.add_argument("change", nargs="?", help="ce qui change dans cette version, en quelques mots")
-    ap.add_argument("--rapide", action="store_true", help="15 i/s (≈ -40 %), pour juger le montage, pas la fluidité")
+    ap.add_argument("--rapide", action="store_true", help="15 i/s (≈ -40 %%), pour juger le montage, pas la fluidité")
     ap.add_argument("--liste", action="store_true")
     a = ap.parse_args()
     job = job_dir(a.job)

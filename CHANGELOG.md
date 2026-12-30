@@ -3,6 +3,15 @@
 Chaque section « ## <version> » liste ce qui a changé. L'accueil du skill prévient quand une version plus récente est
 publiée ; « mets à jour le skill » lance `python .claude/skills/videomaker-deeplo/scripts/update.py install`.
 
+## 2026.12.30
+- Nouveau parcours « mème photo en boucle » : une photo, deux phrases, 8 s qui se rejouent sans que la reprise se voie. La photo prend vie (pluie, eau, lumières, feuillage), le texte évite les visages et les boutons des applis, la musique est coupée sur un nombre entier de mesures (tempo mesuré, ralentissement possible sans changer la hauteur).
+- Sous-titres : un seul traitement pour toute la vidéo. Le fond sombre n'apparaît plus sur un groupe et pas sur le suivant ; il s'ajuste à la largeur du texte et montre les mots à venir en grisé au lieu d'une boîte vide.
+- Premier jet des temps forts : longues phrases découpées, un même visuel ne reste plus 8 à 20 s à l'écran, « ça permet aussi de… » retiré, outils cités reconnus en premier, deux éléments énumérés = une liste. La réponse met côte à côte le texte affiché et la phrase dite.
+- Montage sans paroles : mot géant derrière la personne avec contrôle du détourage et de la lisibilité, passage imposé, bandes noires retirées, petites sources sur fond flouté.
+- Titres et mots géants placés selon les zones sûres mesurées de chaque plateforme.
+- Installation : l'accueil dit exactement ce qui manque (modèle de transcription compris) ; Mac et Linux récents gérés par un environnement Python à part ; un paquet refusé ne bloque plus les autres.
+- Guide : comment télécharger, ce qu'il faut avoir, où signaler un problème ; renvois morts et corrections diverses.
+
 ## 2026.12.03
 - Composants : « mots qui popent » (chips), « sondage » (poll) et « grand chiffre qui roule » ; une fenêtre du kit n'arrive plus vide en look cartes ; la carte ne montre plus « 1 pays ».
 - Sous-titres géants : un seul mot géant à la fois, les mots déjà dits en petit sur une ligne calée sur lui (mots-outils compris) ; en éditorial, le mot fort ne se coupe plus au tiret et prend la police de titre de la paire choisie.

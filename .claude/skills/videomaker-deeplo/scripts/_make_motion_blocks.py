@@ -568,14 +568,14 @@ PIN = ('<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 
        '0-5 2.5 2.5 0 0 1 0 5z"/></svg>')
 
 B["recherche-verre"] = block(
-    "recherche-verre", "barre de recherche en verre dépoli qui se tape, bouton pressé, pastille lieu qui tombe dessous ; ex. « villa surin, marbella »", 3.2,
-    [{"id": "query", "type": "string", "label": "Texte tapé", "default": "villa surin, marbella"},
+    "recherche-verre", "barre de recherche en verre dépoli qui se tape, bouton pressé, pastille lieu qui tombe dessous ; ex. « maison au bord du lac, annecy »", 3.2,
+    [{"id": "query", "type": "string", "label": "Texte tapé", "default": "maison au bord du lac, annecy"},
      {"id": "button", "type": "string", "label": "Bouton", "default": "Rechercher"},
-     {"id": "place", "type": "string", "label": "Pastille lieu (vide = aucune)", "default": "Marbella"}],
+     {"id": "place", "type": "string", "label": "Pastille lieu (vide = aucune)", "default": "Annecy"}],
     f"""      <div class="mf-pos"><div class="rv-wrap">
         <div class="rv-bar"><svg class="rv-mag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
           <span class="rv-q"></span><i class="rv-caret"></i><span class="rv-btn" data-var-text="button">Rechercher</span></div>
-        <div class="rv-chip"><span class="rv-pin">{PIN}</span><span class="rv-place" data-var-text="place">Marbella</span></div></div></div>""",
+        <div class="rv-chip"><span class="rv-pin">{PIN}</span><span class="rv-place" data-var-text="place">Annecy</span></div></div></div>""",
     f"""        #recherche-verre .rv-wrap {{ width: 84%; display: flex; flex-direction: column; align-items: center; gap: 2.4vmin; }}
         #recherche-verre .rv-bar {{ position: relative; width: 100%; display: flex; align-items: center; gap: 2.2vmin; padding: 2.2vmin 2.2vmin 2.2vmin 3.4vmin;
                                     border-radius: 99px; {GLASS} color: #fff; opacity: 0; }}
@@ -598,13 +598,13 @@ B["recherche-verre"] = block(
         tl.to(r + ".rv-bar, " + r + ".rv-chip", { opacity: 0, y: -30, duration: 0.3, ease: "power2.in" }, D - 0.35);""")
 
 B["lieu-photo"] = block(
-    "lieu-photo", "carte photo d'un lieu en verre, nom en haut à gauche, épingle qui tombe et pulse ; ex. Marbella vue du ciel", 3.5,
+    "lieu-photo", "carte photo d'un lieu en verre, nom en haut à gauche, épingle qui tombe et pulse ; ex. Annecy vue du ciel", 3.5,
     [{"id": "image", "type": "string", "label": "Photo du lieu (assets/…)", "default": PIX},
-     {"id": "name", "type": "string", "label": "Nom du lieu", "default": "Marbella"},
+     {"id": "name", "type": "string", "label": "Nom du lieu", "default": "Annecy"},
      {"id": "pinx", "type": "number", "label": "Épingle x (%)", "default": 62, "min": 0, "max": 100},
      {"id": "piny", "type": "number", "label": "Épingle y (%)", "default": 42, "min": 0, "max": 100}],
     f"""      <div class="mf-pos"><div class="lp-card"><div class="lp-ph"><img class="lp-img" data-var-src="image" src="{PIX}" alt="" /></div>
-        <div class="lp-name" data-var-text="name">Marbella</div><div class="lp-pin">{PIN}<i class="lp-ring"></i></div></div></div>""",
+        <div class="lp-name" data-var-text="name">Annecy</div><div class="lp-pin">{PIN}<i class="lp-ring"></i></div></div></div>""",
     f"""        #lieu-photo .mf-pos {{ perspective: 160vmin; }}
         #lieu-photo .lp-card {{ position: relative; width: 78%; aspect-ratio: 16 / 10; padding: 1.2vmin; border-radius: 3.6vmin; {GLASS} opacity: 0; transform-origin: 50% 0; }}
         #lieu-photo .lp-ph {{ width: 100%; height: 100%; border-radius: 2.6vmin; overflow: hidden; }}

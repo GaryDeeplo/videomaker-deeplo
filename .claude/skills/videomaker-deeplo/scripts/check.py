@@ -13,6 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pyenv
+import setup
+
+pyenv.enter()
 ROOT = Path(__file__).resolve().parents[4]
 SKILLS = Path.home() / ".claude" / "skills"
 OFFLINE = "--offline" in sys.argv
@@ -75,23 +79,25 @@ if shutil.which("ffmpeg"):  # rushs HDR d'iPhone ramenés en SDR (build_cut) : f
 node = run(["node", "-v"])
 m = re.match(r"v(\d+)", node)
 line(bool(m) and int(m.group(1)) >= 22, "node >= 22", node)
-line(sys.version_info >= (3, 9), "python >= 3.9", sys.version.split()[0])
+line(pyenv.version_ok(), "python 3.10 à 3.14", sys.version.split()[0] + (" (.venv)" if pyenv.in_venv() else ""))
 hf = run(["npx", "--yes", "hyperframes@0.9.71", "--version"])
 line(bool(re.search(r"\d+\.\d+\.\d+", hf)), "hyperframes CLI", hf.splitlines()[-1][:50] if hf else "")
 line(bool(shutil.which("yt-dlp")), "yt-dlp", "", required=False)
 
 print("python")
-for mod in ("requests", "numpy", "scipy", "librosa", "matplotlib"):
+for mod in (setup.MODULE.get(p, p) for p in setup.PIP):
     try:
         importlib.import_module(mod)
         line(True, mod)
     except ImportError:
-        line(False, mod, f"python -m pip install --user {mod}")
+        line(False, mod, "setup.py install")
 try:  # facultatif : aucune coupe sur des yeux fermés (blink.py) ; --no-deps garde l'OpenCV installé
     importlib.import_module("mediapipe")
     line(True, "mediapipe (clignements aux coupes)", required=False)
 except ImportError:
-    line(False, "mediapipe (clignements aux coupes)", "python -m pip install --user --no-deps mediapipe absl-py", required=False)
+    line(False, "mediapipe (clignements aux coupes)", "setup.py install", required=False)
+line(setup.state()["models"]["whisper-large-v3-turbo"], "modèle de transcription", "" if setup.state()["models"]["whisper-large-v3-turbo"] else "setup.py install (~1,6 Go)",
+     required=not setup.groq_key())
 
 print("skills (~/.claude/skills)")
 for s, req in (("hyperframes", True), ("hyperframes-cli", True), ("hyperframes-registry", True),
@@ -120,6 +126,7 @@ for k, url, req in (("GEMINI_API_KEY", None, False),
 
 print("projet")
 line((ROOT / "studio" / "index.html").exists(), "studio/ HyperFrames")
+(ROOT / "jobs").mkdir(exist_ok=True)  # vide au premier lancement : git ne garde pas les dossiers vides
 for d in ("library", "brands", "jobs", "sounds"):
     line((ROOT / d).is_dir(), f"{d}/")
 sounds = [p for p in (ROOT / "sounds").rglob("*") if p.suffix.lower() in AUDIO_EXT]

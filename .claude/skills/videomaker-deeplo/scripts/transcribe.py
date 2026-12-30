@@ -41,7 +41,7 @@ VERBATIM = {"fr": "Euh, alors, hum, je, je pense que, ben, euh, du coup voilà, 
 
 def vocabulary(job, c):
     """Noms propres à bien écrire : config (transcribe.vocabulary) + noms.txt (un par ligne) de la marque, du job et
-    de son inbox — « Secundo », pas « Secondo » ; « Pinoso », pas « Pinozo »."""
+    de son inbox — « Deeplo », pas « Diplo » ; « Uzès », pas « Usez »."""
     from common import ROOT, read_json
     words = list(c["transcribe"].get("vocabulary", []))
     brand = read_json(job / "job.json").get("brand", "") if (job / "job.json").exists() else ""

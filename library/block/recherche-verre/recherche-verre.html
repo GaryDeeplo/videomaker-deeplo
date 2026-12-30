@@ -1,4 +1,4 @@
-<!-- deeplo-library-block: recherche-verre · barre de recherche en verre dépoli qui se tape, bouton pressé, pastille lieu qui tombe dessous ; ex. « villa surin, marbella » -->
+<!-- deeplo-library-block: recherche-verre · barre de recherche en verre dépoli qui se tape, bouton pressé, pastille lieu qui tombe dessous ; ex. « maison au bord du lac, annecy » -->
 <!doctype html>
 <html lang="fr">
   <head>
@@ -7,12 +7,12 @@
   </head>
   <body>
     <div id="recherche-verre" data-composition-id="recherche-verre" data-start="0" data-duration="3.2" data-width="1080" data-height="1920"
-      data-composition-variables='[{"id": "accent", "type": "color", "label": "Accent", "default": "#c2410c"}, {"id": "text", "type": "color", "label": "Texte", "default": "#ffffff"}, {"id": "card", "type": "color", "label": "Fond de carte", "default": "rgba(20,18,16,0.78)"}, {"id": "fill", "type": "color", "label": "Fond plein cadre (transparent en surimpression)", "default": "transparent"}, {"id": "font", "type": "string", "label": "Police", "default": "Inter"}, {"id": "top", "type": "number", "label": "Hauteur (% du cadre)", "default": 40, "min": 0, "max": 90}, {"id": "dur", "type": "number", "label": "Durée du montage (s, remplie automatiquement)", "default": 0, "min": 0, "max": 60}, {"id": "query", "type": "string", "label": "Texte tapé", "default": "villa surin, marbella"}, {"id": "button", "type": "string", "label": "Bouton", "default": "Rechercher"}, {"id": "place", "type": "string", "label": "Pastille lieu (vide = aucune)", "default": "Marbella"}]'>
+      data-composition-variables='[{"id": "accent", "type": "color", "label": "Accent", "default": "#c2410c"}, {"id": "text", "type": "color", "label": "Texte", "default": "#ffffff"}, {"id": "card", "type": "color", "label": "Fond de carte", "default": "rgba(20,18,16,0.78)"}, {"id": "fill", "type": "color", "label": "Fond plein cadre (transparent en surimpression)", "default": "transparent"}, {"id": "font", "type": "string", "label": "Police", "default": "Inter"}, {"id": "top", "type": "number", "label": "Hauteur (% du cadre)", "default": 40, "min": 0, "max": 90}, {"id": "dur", "type": "number", "label": "Durée du montage (s, remplie automatiquement)", "default": 0, "min": 0, "max": 60}, {"id": "query", "type": "string", "label": "Texte tapé", "default": "maison au bord du lac, annecy"}, {"id": "button", "type": "string", "label": "Bouton", "default": "Rechercher"}, {"id": "place", "type": "string", "label": "Pastille lieu (vide = aucune)", "default": "Annecy"}]'>
       <div class="mf-fill"></div>
       <div class="mf-pos"><div class="rv-wrap">
         <div class="rv-bar"><svg class="rv-mag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
           <span class="rv-q"></span><i class="rv-caret"></i><span class="rv-btn" data-var-text="button">Rechercher</span></div>
-        <div class="rv-chip"><span class="rv-pin"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span><span class="rv-place" data-var-text="place">Marbella</span></div></div></div>
+        <div class="rv-chip"><span class="rv-pin"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg></span><span class="rv-place" data-var-text="place">Annecy</span></div></div></div>
       <style>
         #recherche-verre { position: absolute; inset: 0; font-family: var(--font, "Inter"), "Inter", sans-serif; color: var(--text, #fff); }
         #recherche-verre .mf-fill { position: absolute; inset: 0; background: var(--fill, transparent); }

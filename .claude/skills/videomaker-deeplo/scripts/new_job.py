@@ -30,7 +30,9 @@ def main():
     ap.add_argument("--rush", nargs="*", default=[])
     a = ap.parse_args()
 
-    brand = slugify(a.brand) if a.brand else slugify(a.client)
+    # « _exemple » (charte de démonstration) garde son tiret bas : slugify le perdait et la vidéo sortait sans charte
+    exact = a.brand and (ROOT / "brands" / a.brand / "brand.json").exists() and "/" not in a.brand and "\\" not in a.brand
+    brand = a.brand if exact else slugify(a.brand or a.client)
     known = sorted(b.parent.name for b in (ROOT / "brands").glob("*/brand.json") if not b.parent.name.startswith("_"))
     missing = [r for r in a.rush if not shutil.os.path.isfile(r)]
     if missing:

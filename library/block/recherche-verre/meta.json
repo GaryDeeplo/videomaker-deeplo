@@ -13,7 +13,7 @@
  "files": [
   "recherche-verre.html"
  ],
- "usage": "{\"block\": \"recherche-verre\", \"word\": \"minutes\", \"dur\": 3.0, \"vars\": {\"query\": \"Pinoso\", \"place\": \"à 5 min\", \"top\": 14}}",
+ "usage": "{\"block\": \"recherche-verre\", \"word\": \"minutes\", \"dur\": 3.0, \"vars\": {\"query\": \"Annecy\", \"place\": \"à 5 min\", \"top\": 14}}",
  "source_job": null,
  "preview": null,
  "created": "2026-11-26",

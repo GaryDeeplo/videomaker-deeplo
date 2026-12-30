@@ -5,7 +5,8 @@
   python setup.py test        # vrai test de bout en bout : voix locale -> sous-titres -> rendu de 4 s
 
 L'agent montre `plan` à l'utilisateur et attend son « go » avant `install`. Les outils système (ffmpeg, Node 22+,
-yt-dlp) ne sont pas installés d'office : `plan` donne la commande exacte pour la machine.
+yt-dlp) ne sont pas installés d'office : `plan` donne la commande exacte pour la machine. Un Python qui refuse pip (Mac
+Homebrew, Linux récents) ou trop ancien : `install` crée un environnement à part dans `.venv/` (voir pyenv.py).
 """
 import importlib.util
 import json
@@ -17,6 +18,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import pyenv
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -31,6 +34,7 @@ SYS_HINT = {
     "ffmpeg": {"Windows": "winget install Gyan.FFmpeg", "Darwin": "brew install ffmpeg", "Linux": "sudo apt install ffmpeg"},
     "node": {"Windows": "winget install OpenJS.NodeJS.LTS", "Darwin": "brew install node", "Linux": "nodesource ou apt (Node 22+)"},
     "yt-dlp": {"Windows": "winget install yt-dlp.yt-dlp", "Darwin": "brew install yt-dlp", "Linux": "pipx install yt-dlp"},
+    "python": {"Windows": "winget install Python.Python.3.12", "Darwin": "brew install python@3.13", "Linux": "sudo apt install python3 python3-venv"},
 }
 
 
@@ -54,7 +58,8 @@ def state():
     for k in ("hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use", "openverse-sfx"):
         s["skills"][k] = (SKILLS / k / "SKILL.md").exists()
     hub = Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"
-    s["models"]["whisper-large-v3-turbo"] = any(hub.glob("models--*faster-whisper-large-v3-turbo")) if hub.exists() else False
+    # le dossier existe dès le début du téléchargement : seul model.bin prouve qu'il est complet
+    s["models"]["whisper-large-v3-turbo"] = any(hub.glob("models--*faster-whisper-large-v3-turbo/snapshots/*/model.bin")) if hub.exists() else False
     env = ROOT / ".env"
     txt = env.read_text(encoding="utf-8") if env.exists() else ""
     s["env"]["fichier .env"] = env.exists()
@@ -66,9 +71,36 @@ def state():
     return s
 
 
+def groq_key():
+    return bool(os.environ.get("GROQ_API_KEY")) or state_env("GROQ_API_KEY") or (Path.home() / ".config" / "groq" / "api_key").exists()
+
+
+def state_env(name):
+    env = ROOT / ".env"
+    return bool(re.search(rf"^{name}=\S+", env.read_text(encoding="utf-8"), re.M)) if env.exists() else False
+
+
+def missing(s=None):
+    """Ce qui empêche vraiment de monter une vidéo (accueil : onboard.py status). Les clés ne bloquent pas."""
+    s = s or state()
+    res = [{"node22": "Node 22 ou plus"}.get(t, t) for t, ok in s["system"].items() if not ok and t != "yt-dlp"]
+    miss = [p for p, ok in s["python"].items() if not ok]
+    if miss:
+        res.append(f"{len(miss)} paquets Python ({', '.join(miss[:4])}{'…' if len(miss) > 4 else ''})")
+    if not all(s["skills"].values()):
+        res.append("skills HyperFrames / openverse-sfx")
+    if not s["models"]["whisper-large-v3-turbo"] and not groq_key():
+        res.append("modèle de transcription (~1,6 Go)")
+    return res
+
+
 def plan():
     s = state()
     todo, manual = [], []
+    if pyenv.best_python() is None:
+        manual.append(SYS_HINT["python"].get(OS, "installer Python 3.12"))
+    elif (pyenv.managed() or not pyenv.version_ok()) and not pyenv.venv_python():
+        todo.append("environnement Python à part (.venv/, le Python du système refuse les paquets)")
     for t, ok in s["system"].items():
         if not ok:
             key = "node" if t == "node22" else ("ffmpeg" if t in ("ffmpeg", "ffprobe") else t)
@@ -77,7 +109,7 @@ def plan():
                 manual.append(hint)
     miss_py = [p for p, ok in s["python"].items() if not ok]
     if miss_py:
-        todo.append(f"pip install --user {' '.join(miss_py)}")
+        todo.append(f"paquets Python : {' '.join(miss_py)}")
     if not all(s["skills"].values()):
         todo.append("skills HyperFrames + openverse-sfx (~/.claude/skills)")
     if not s["models"]["whisper-large-v3-turbo"]:
@@ -90,16 +122,31 @@ def plan():
                      ensure_ascii=False, indent=1))
 
 
+def pip(*pkgs):
+    return run([sys.executable, "-m", "pip", "install", "-q", *([] if pyenv.in_venv() else ["--user"]), *pkgs])
+
+
 def install():
+    if (pyenv.managed() or not pyenv.version_ok()) and not pyenv.in_venv():
+        py = pyenv.best_python()
+        code, o = run([py, "-m", "venv", str(pyenv.VENV)]) if py else (1, "aucun Python 3.10 à 3.14 trouvé")
+        if code or not pyenv.venv_python():
+            print(json.dumps({"ok": False, "etape": "environnement Python (.venv)", "log": o[-400:],
+                              "a_faire": SYS_HINT["python"].get(OS, "installer Python 3.12")}, ensure_ascii=False))
+            sys.exit(1)
+        pyenv.enter()  # la suite s'exécute dans .venv
     s = state()
     steps = []
     miss_py = [p for p, ok in s["python"].items() if not ok]
     if miss_py:
-        code, o = run([sys.executable, "-m", "pip", "install", "--user", "-q", *miss_py])
-        steps.append({"pip": miss_py, "ok": code == 0, "log": o[-300:] if code else ""})
+        code, o = pip(*miss_py)
+        bad = []
+        if code:  # un seul paquet refusé bloquait tous les autres : un par un, et on dit lequel manque
+            bad = [{"paquet": p, "log": log[-200:]} for p in miss_py for c_, log in [pip(p)] if c_]
+        steps.append({"paquets Python": miss_py, "ok": not bad, **({"echecs": bad} if bad else {})})
     if importlib.util.find_spec("mediapipe") is None:  # facultatif (clignements aux coupes) ; --no-deps : sinon il
         # ajoute opencv-contrib par-dessus opencv-python-headless (deux paquets dans le même dossier cv2)
-        code, o = run([sys.executable, "-m", "pip", "install", "--user", "-q", "--no-deps", "mediapipe", "absl-py", "flatbuffers", "protobuf"])
+        code, o = pip("--no-deps", "mediapipe", "absl-py", "flatbuffers", "protobuf")
         steps.append({"mediapipe (facultatif)": "pip --no-deps", "ok": code == 0, "log": o[-300:] if code else ""})
     if not all(s["skills"][k] for k in ("hyperframes", "hyperframes-cli", "hyperframes-registry", "media-use")):
         tmp = Path(tempfile.mkdtemp())
@@ -122,7 +169,10 @@ def install():
         steps.append({".env": "créé", "ok": True})
     for d in ("jobs", "brands", "library", "sounds"):
         (ROOT / d).mkdir(exist_ok=True)
-    print(json.dumps({"etapes": steps, "suite": "python setup.py test"}, ensure_ascii=False, indent=1))
+    left = missing()
+    print(json.dumps({"ok": not left, "etapes": steps, "manque_encore": left, "python": pyenv.command(),
+                      "suite": "setup.py test" if not left else "corriger ce qui manque, puis relancer setup.py install"},
+                     ensure_ascii=False, indent=1))
 
 
 def test():
@@ -157,5 +207,6 @@ def test():
 
 
 if __name__ == "__main__":
+    pyenv.enter()
     cmd = sys.argv[1] if len(sys.argv) > 1 else "plan"
     {"plan": plan, "install": install, "test": test}.get(cmd, plan)()
